@@ -1,5 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 mkdir -p build
-phone=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for group in json.load(sys.stdin)["devices"].values() for d in group if d["name"].startswith("iPhone")))')
-xcodebuild -quiet -project CardArena.xcodeproj -scheme CardArena -destination "platform=iOS Simulator,id=$phone" -resultBundlePath build/Simulator.xcresult -derivedDataPath build/Derived test
+phone=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; phones=[d for k,g in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in g if d["name"].startswith("iPhone")]; print(next((d for d in phones if d["name"]=="iPhone 17"), phones[0])["udid"])')
+args=(-quiet -project CardArena.xcodeproj -scheme CardArena -destination "platform=iOS Simulator,id=$phone" -derivedDataPath build/Derived -parallel-testing-enabled NO)
+if [ "$1" = build ]; then
+  xcrun simctl boot "$phone" || xcrun simctl bootstatus "$phone"
+  xcodebuild "${args[@]}" build-for-testing
+else
+  xcodebuild "${args[@]}" -resultBundlePath build/Simulator.xcresult test-without-building
+fi

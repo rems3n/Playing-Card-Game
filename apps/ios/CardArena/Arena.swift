@@ -333,7 +333,7 @@ struct Account: Codable {
         guard destination == .room(value.roomId) else { return }
         lobby = value
         confirmed()
-        if readyOnJoin {
+        if readyOnJoin || (value.host && !value.ready) {
           readyOnJoin = false
           roomAction("room:set_ready", ["ready": true])
         }

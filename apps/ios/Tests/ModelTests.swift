@@ -21,3 +21,21 @@ extension ModelTests {
     XCTAssertNil(Site.code("abcdefgh1234"))
   }
 }
+extension ModelTests {
+  func testAudio() {
+    let raw = Data(repeating: 47, count: 24000)
+    XCTAssertEqual(try VoiceFormat.raw(VoiceFormat.wav(raw)), raw)
+    XCTAssertThrowsError(try VoiceFormat.raw(Data([10])))
+    XCTAssertEqual(
+      try VoiceFormat.raw(VoiceFormat.wav(Data(repeating: 0, count: 600000))).count, 480000)
+  }
+  func testClockwiseLayout() {
+    for count in 2...7 {
+      for me in 0..<count {
+        let positions = (0..<count).map { SeatLayout.position($0, me: me, count: count) }
+        XCTAssertEqual(positions[me], CGPoint(x: 0.5, y: 1))
+        for point in positions { XCTAssertEqual(positions.filter { $0 == point }.count, 1) }
+      }
+    }
+  }
+}
