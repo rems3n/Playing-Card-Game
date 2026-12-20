@@ -714,6 +714,31 @@
   font-size: 1.48rem;
   font-weight: 750;
 }
+.ca-table > header > .ca-live-score {
+  flex: 1;
+  display: grid;
+  grid-template-columns: max-content repeat(2, minmax(3em, 3.8em));
+  justify-content: center;
+  align-items: center;
+  font-size: var(--secondary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  border: none;
+}
+.ca-live-score strong {
+  padding-right: 4px;
+  text-align: left;
+}
+.ca-live-score b {
+  font-size: 1.1em;
+}
+.ca-live-score :nth-child(n + 4):nth-child(-n + 6) {
+  color: var(--honey);
+}
+.ca-live-score :nth-child(3n) {
+  border-left: 1px solid #ffffff40;
+}
 .ca-info {
   min-height: 38px;
   gap: 6px;
@@ -760,7 +785,11 @@
   width: min(100cqw, 550px);
   height: min(100cqh, 570px);
   position: relative;
-  --card: min(23cqw, calc((100cqh - 4rem - 38px) / 2.8), 125px);
+  /* Two upright cards, with room for the name and tally at each end. */
+  --fit: calc(
+    (100cqh - 2.3 * var(--label) - 2.3 * var(--secondary) - 36px) / 2.8
+  );
+  --card: min(23cqw, var(--fit), 125px);
 
   --label: var(--reading);
 }
@@ -784,7 +813,7 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  gap: 8px;
+  gap: 5px;
   color: #f1faf5;
 }
 .ca-seat-card[data-seat^="north"] {
@@ -804,7 +833,7 @@
   left: 83.333%;
 }
 .ca-trick[data-seats="2"] {
-  --card: min(30cqw, calc((100cqh - 4rem - 38px) / 2.8), 136px);
+  --card: min(30cqw, var(--fit), 136px);
 }
 .ca-trick[data-seats="2"] .ca-seat-card {
   width: 60%;
@@ -812,11 +841,54 @@
 .ca-seat-card[data-seat="west"],
 .ca-seat-card[data-seat="east"] {
   flex-direction: column-reverse;
-  top: calc(50% + 0.8rem);
+  top: calc(50% + var(--label));
+}
+.ca-seat-label {
+  container-type: inline-size;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 1px;
+}
+.ca-seat-tally {
+  color: #deeee7;
+  font-size: var(--secondary);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ca-seat-tally[data-empty="true"] {
+  color: #b9d4cb;
+}
+.ca-seat-tally svg {
+  display: none;
+  width: 1em;
+  vertical-align: -0.14em;
+  margin-right: 2px;
+}
+@container (width < 112px) {
+  .ca-seat-tally svg {
+    display: inline;
+  }
+  .ca-seat-tally span {
+    display: none;
+  }
+}
+@container (width < 140px) {
+  [data-reading="large"] .ca-seat-tally svg {
+    display: inline;
+  }
+  [data-reading="large"] .ca-seat-tally span {
+    display: none;
+  }
 }
 .ca-name {
   font-size: var(--label);
-  padding: 3px 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
   line-height: 1.15;
   max-width: 100%;
@@ -1018,14 +1090,35 @@
   padding: 4px 8px;
   flex: none;
 }
-.ca-player-stat {
+.ca-game-totals {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
-  font-size: var(--reading);
+  gap: 2px 12px;
 }
-.ca-player-stat > span {
-  flex: none;
+.ca-scores table {
+  border-collapse: collapse;
+  font-size: var(--reading);
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+.ca-scores th,
+.ca-scores td {
+  padding: 7px 5px;
+  text-align: center;
+  border-bottom: 1px solid #cdded7;
+}
+.ca-scores th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ca-scores th[scope="row"] {
+  font-weight: 500;
+}
+.ca-team-total {
+  background: #e4eee7;
+  color: #094738;
+  font-weight: bold;
 }
 .ca-prompt {
   width: min(100%, 480px);
@@ -1163,6 +1256,16 @@
   }
 }
 @media (max-width: 370px) {
+  .ca-table > header > .ca-live-score {
+    grid-template-columns: max-content repeat(2, 3.05em);
+  }
+  .ca-sheet.ca-scores {
+    padding: 12px;
+  }
+  .ca-scores th,
+  .ca-scores td {
+    padding: 5px 3px;
+  }
   .ca-trick {
     --label: var(--secondary);
   }

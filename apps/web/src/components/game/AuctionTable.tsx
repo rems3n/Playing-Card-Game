@@ -94,6 +94,7 @@ export function AuctionTable({
   const { error, setError } = useGameStore();
 
   const [menu, setMenu] = useState(false),
+    [scoresOpen, setScoresOpen] = useState(false),
     [rules, setRules] = useState(false);
   const [previous, setPrevious] = useState<State["lastTrick"]>();
   const [elapsed, setElapsed] = useState(0);
@@ -207,6 +208,9 @@ export function AuctionTable({
       return text;
     return Array.from(text).slice(0, 6).join("") + " " + (i + 1);
   }
+  // Only completed tricks count. High trump is a single, transferable bonus.
+  const playerPoints = (p: State["players"][number]) =>
+    5 * p.tricksWon + (s.highTrumpSeat === p.seatIndex ? 5 : 0);
   function trick(cards: PlayedCard[], winner?: number) {
     return (
       <div
@@ -215,7 +219,10 @@ export function AuctionTable({
         role="group"
         aria-label="Current trick"
       >
-        {players.map(({ seatIndex: i }) => {
+        {players.map((p) => {
+          const { seatIndex: i, tricksWon: count } = p;
+          const tricks = count === 1 ? "trick" : "tricks";
+          const points = playerPoints(p);
           const played = cards.find((c) => c.seatIndex === i);
           const place =
             seats[players.length][(i - me + players.length) % players.length];
@@ -234,11 +241,29 @@ export function AuctionTable({
                 played ? cardName(played.card) : active ? "to play" : "waiting",
                 cards[0]?.seatIndex === i ? "led" : "",
                 wins ? "winner" : "",
+                count + " " + tricks,
+                points + " points",
               ]
                 .filter(Boolean)
                 .join(", ")}
             >
-              <span className="ca-name">{seatName(i)}</span>
+              <span className="ca-seat-label">
+                <span className="ca-name">{seatName(i)}</span>
+                <span className="ca-seat-tally" data-empty={points === 0}>
+                  <svg
+                    viewBox="0 0 18 18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 14H2V2h9v2" />
+                    <rect x="6" y="5" width="9" height="11" rx="1.5" />
+                  </svg>
+                  {count}
+                  <span> {tricks}</span> · {points} pts
+                </span>
+              </span>
               {played ? (
                 <Face card={played.card} />
               ) : (
@@ -259,8 +284,9 @@ export function AuctionTable({
       .filter((p) => p.seatIndex % 2 === side)
       .reduce((n, p) => n + p.tricksWon, 0);
   const pointsWon = (side: number) =>
-    5 * tricksWon(side) +
-    (s.highTrumpSeat !== undefined && s.highTrumpSeat % 2 === side ? 5 : 0);
+    players
+      .filter((p) => p.seatIndex % 2 === side)
+      .reduce((n, p) => n + playerPoints(p), 0);
   const finished = over || scoring;
   const atTrick = play || review;
   const missed = bidder !== undefined && s.roundScores[bidder % 2] < 0;
@@ -303,26 +329,42 @@ export function AuctionTable({
             Menu
           </button>
           <button
-            className="ca-score"
+            className={atTrick ? "ca-live-score" : "ca-score"}
             aria-label={
               "Scores, " +
-              label(us) +
-              " " +
-              s.scores[us] +
-              ", " +
-              label(them) +
-              " " +
-              s.scores[them] +
+              [us, them]
+                .map(
+                  (side) =>
+                    label(side) +
+                    (atTrick ? " hand " + pointsWon(side) : "") +
+                    " game " +
+                    s.scores[side],
+                )
+                .join(", ") +
               ". Show details"
             }
-            onClick={() => setMenu(true)}
+            aria-haspopup="dialog"
+            onClick={() => setScoresOpen(true)}
           >
-            <span>
-              {label(us)} <b>{s.scores[us]}</b>
-            </span>
-            <span>
-              {label(them)} <b>{s.scores[them]}</b>
-            </span>
+            {atTrick ? (
+              <>
+                <span />
+                <span>Hand</span>
+                <span>Game</span>
+                <strong>{label(us)}</strong>
+                <b>{pointsWon(us)}</b>
+                <b>{s.scores[us]}</b>
+                <strong>{label(them)}</strong>
+                <b>{pointsWon(them)}</b>
+                <b>{s.scores[them]}</b>
+              </>
+            ) : (
+              [us, them].map((side) => (
+                <span key={side}>
+                  {label(side)} <b>{s.scores[side]}</b>
+                </span>
+              ))
+            )}
           </button>
           <TableChat
             gameId={gameId}
@@ -721,6 +763,76 @@ export function AuctionTable({
           </section>
         )}
       </Dialog>
+      <Dialog
+        open={scoresOpen}
+        onClose={() => setScoresOpen(false)}
+        titleId="ca-scores"
+      >
+        {scoresOpen && (
+          <section className="ca-sheet ca-scores">
+            <header>
+              <h2 id="ca-scores">Hand {roundNumber + 1}</h2>
+              <button onClick={() => setScoresOpen(false)}>Close</button>
+            </header>
+            <p className="ca-game-totals">
+              <span>First to 120</span>
+              <span>
+                {label(us)} <b>{s.scores[us]}</b> · {label(them)}{" "}
+                <b>{s.scores[them]}</b>
+              </span>
+            </p>
+            <table aria-label="Hand points by player">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Tricks</th>
+                  <th>Points</th>
+                </tr>
+              </thead>
+              {[us, them].map((side) => (
+                <tbody key={side}>
+                  {teams && (
+                    <tr className="ca-team-total">
+                      <th scope="rowgroup">{label(side)}</th>
+                      <td>{tricksWon(side)}</td>
+                      <td>{pointsWon(side)}</td>
+                    </tr>
+                  )}
+                  {players
+                    .filter((p) => p.seatIndex % 2 === side)
+                    .map((p) => (
+                      <tr key={p.seatIndex}>
+                        <th scope="row">
+                          {p.displayName}
+                          {p.seatIndex === me
+                            ? " (you)"
+                            : p.isAI
+                              ? " (bot)"
+                              : ""}
+                        </th>
+                        <td>{p.tricksWon}</td>
+                        <td>{playerPoints(p)}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              ))}
+            </table>
+            {s.highTrumpSeat !== undefined && s.highTrumpCard && (
+              <p>
+                <b>High trump +5</b> · {name(s.highTrumpSeat)} ·{" "}
+                {id(s.highTrumpCard)}
+              </p>
+            )}
+            <p>
+              {finished && missed
+                ? playedBy +
+                  " missed the bid. The game score includes the penalty."
+                : "Each trick is worth 5 points. The highest trump played earns 5 extra."}
+            </p>
+            <button onClick={() => setScoresOpen(false)}>Back to table</button>
+          </section>
+        )}
+      </Dialog>
       <Dialog open={menu} onClose={() => setMenu(false)} titleId="ca-menu">
         <section className="ca-sheet">
           <header>
@@ -757,25 +869,14 @@ export function AuctionTable({
               Review last trick
             </button>
           )}
-          {[us, them].map((i) => (
-            <p key={i}>
-              <b>
-                {label(i)} · {s.scores[i]}
-              </b>
-              <br />
-              {players
-                .filter((p) => p.seatIndex % 2 === i)
-                .map((p) => (
-                  <span className="ca-player-stat" key={p.seatIndex}>
-                    {p.displayName}
-                    {p.seatIndex === me ? " (you)" : p.isAI ? " (bot)" : ""}
-                    <span>
-                      {p.tricksWon} {p.tricksWon === 1 ? "trick" : "tricks"}
-                    </span>
-                  </span>
-                ))}
-            </p>
-          ))}
+          <button
+            onClick={() => {
+              setMenu(false);
+              setScoresOpen(true);
+            }}
+          >
+            Scores by player
+          </button>
           {!over && (
             <label>
               <input

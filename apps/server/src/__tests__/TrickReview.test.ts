@@ -106,6 +106,12 @@ describe("completed trick presentation", () => {
           expect(view.roundNumber).toBe(before.roundNumber);
           expect(view.currentTrick).toEqual(trick.cards);
           expect(view.trumpSuit).toBe(before.trumpSuit);
+          expect(view.scores).toEqual(before.scores);
+          if (type === GameType.FortyFives) {
+            const settled = room.engine.getVisibleState(player.seatIndex);
+            expect(view.highTrumpSeat).toBe(settled.highTrumpSeat);
+            expect(view.highTrumpCard).toEqual(settled.highTrumpCard);
+          }
           expect(view.legalMoves).toEqual([]);
           expect(view.players[trick.winningSeat].tricksWon).toBe(
             before.players[trick.winningSeat].tricksWon + 1,

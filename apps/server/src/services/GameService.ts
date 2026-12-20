@@ -442,7 +442,17 @@ export class GameService {
         cards: structuredClone(event.payload.cards) as CompletedTrick["cards"],
         points: event.payload.points as number,
       };
+      // The final card can move the high-trump bonus. Keep game totals
+      // frozen until the recap, but publish the bonus with the trick win.
+      const scored =
+        room.engine instanceof FortyFivesEngine
+          ? room.engine.getVisibleState(0)
+          : undefined;
       for (const view of views) {
+        if (scored?.roundNumber === view.roundNumber) {
+          view.highTrumpSeat = scored.highTrumpSeat;
+          view.highTrumpCard = scored.highTrumpCard;
+        }
         view.phase = GamePhase.TrickResolution;
         view.currentTrick = trick.cards;
         view.currentPlayerSeat = trick.winningSeat;

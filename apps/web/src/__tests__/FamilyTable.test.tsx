@@ -438,6 +438,60 @@ describe("Auction 45s on a phone", () => {
     });
   });
 
+  it("moves the high-trump bonus between players without changing game totals", () => {
+    const players = initial().players;
+    players[0].tricksWon = 1;
+    players[1].tricksWon = 1;
+    players[3].tricksWon = 1;
+    showTable({
+      players,
+      mySeat: 3,
+      highTrumpSeat: 0,
+      highTrumpCard: card,
+      scores: [50, 60, 50, 60],
+    });
+    const scores = screen.getByRole("button", {
+      name: /^Scores, Us hand 10 game 60, Them hand 10 game 50/,
+    });
+    expect(
+      screen.getByRole("img", {
+        name: "Player 0, to play, 1 trick, 10 points",
+      }),
+    ).toBeTruthy();
+    fireEvent.click(scores);
+    const table = within(
+      screen.getByRole("table", { name: "Hand points by player" }),
+    );
+    expect(table.getByRole("row", { name: "Us 2 10" })).toBeTruthy();
+    expect(table.getByRole("row", { name: /Player 0 .*1 10/ })).toBeTruthy();
+    const state = useGameStore.getState().gameState!;
+    receive({
+      ...state,
+      players: players.map((p) =>
+        p.seatIndex === 3 ? { ...p, tricksWon: 2 } : p,
+      ),
+      highTrumpSeat: 3,
+      highTrumpCard: { ...card, rank: 5 },
+    });
+    expect(table.getByRole("row", { name: "Us 3 20" })).toBeTruthy();
+    expect(table.getByRole("row", { name: /Player 0 .*1 5/ })).toBeTruthy();
+    expect(table.getByRole("row", { name: /Player 3 .*2 15/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to table" }));
+    expect(scores.getAttribute("aria-label")).toContain(
+      "Us hand 20 game 60, Them hand 5 game 50",
+    );
+    receive({
+      ...state,
+      roundNumber: 1,
+      players: initial().players,
+      highTrumpSeat: undefined,
+      highTrumpCard: undefined,
+    });
+    expect(scores.getAttribute("aria-label")).toContain(
+      "Us hand 0 game 60, Them hand 0 game 50",
+    );
+  });
+
   it("keeps the viewer at the bottom, the partner across and each card in its seat", () => {
     const cards = initial().currentTrick.concat([{ seatIndex: 0, card }]);
     showTable({
@@ -462,7 +516,9 @@ describe("Auction 45s on a phone", () => {
       ["Player 0, Ace of Spades", "west"],
     ]) {
       expect(
-        trick.getByRole("img", { name: label }).getAttribute("data-seat"),
+        trick
+          .getByRole("img", { name: label + ", 0 tricks, 0 points" })
+          .getAttribute("data-seat"),
       ).toBe(place);
     }
     expect(screen.getByRole("status").textContent).toBe("You won the trick");
