@@ -34,7 +34,6 @@ targets:
         CFBundleDisplayName: CardArena
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        ITSAppUsesNonExemptEncryption: false
         NSMicrophoneUsageDescription: Record a voice note or speak on a call at your table.
         NSCameraUsageDescription: Share video with other players when you turn on your camera.
         UILaunchScreen: {}

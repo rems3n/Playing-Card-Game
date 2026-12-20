@@ -45,7 +45,7 @@ struct FriendsScreen: View {
             Button("Send friend request") {
               let value = name
               Task {
-                await arena.friendAction("request", body: ["username": value])
+                await arena.friendAction("request", body: ["targetUsername": value])
                 if arena.notice == nil { name = "" }
               }
             }.disabled(name.isEmpty)

@@ -42,7 +42,10 @@ struct GameTable: View {
             let layout =
               wide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 5))
             layout {
-              center.frame(maxWidth: .infinity, maxHeight: .infinity)
+              center.frame(
+                maxWidth: .infinity,
+                minHeight: game.phase == "playing" || game.review
+                  ? max(224, height - (wide ? 125 : 337)) : nil, maxHeight: .infinity)
               dock.frame(width: wide ? box.size.width * 0.42 : nil)
             }
           }

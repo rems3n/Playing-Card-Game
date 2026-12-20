@@ -15,7 +15,7 @@ printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
 unset ASC_PRIVATE_KEY
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 archive="$temp/CardArena.xcarchive"
-build=$(date -u +%y%m%d%H%M)
+build="${GITHUB_RUN_NUMBER:-1}.${GITHUB_RUN_ATTEMPT:-1}"
 xcodebuild -quiet -project CardArena.xcodeproj -scheme CardArena -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
   CURRENT_PROJECT_VERSION="$build" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \

@@ -56,6 +56,17 @@ struct Account: Codable {
   var signedIn: Bool { user != nil }
 
   init() {
+    #if DEBUG && targetEnvironment(simulator)
+      if let raw = ProcessInfo.processInfo.environment["TEST_HAND"],
+        let hand = try? JSONDecoder().decode(Match.self, from: Data(raw.utf8)), hand.valid
+      {
+        nickname = "Tester"
+        match = hand
+        destination = .game(hand.gameId)
+        connected = true
+        return
+      }
+    #endif
     let account = Keychain.load(Account.self, "account")
     let previous = Keychain.load(Session.self, "guest")
     let current = account?.session ?? previous
@@ -351,7 +362,7 @@ struct Account: Codable {
           enter(next)
           return
         }
-        if value.actionKey != match?.actionKey { confirmed() }
+        if !sending || value.actionKey != match?.actionKey { confirmed() }
         match = value
         saveGame(value.over ? nil : value.gameId)
         if chatLoaded != value.gameId { loadChat(value.gameId) }

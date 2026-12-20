@@ -7,5 +7,7 @@ if [ "$1" = build ]; then
   xcrun simctl boot "$phone" || xcrun simctl bootstatus "$phone"
   xcodebuild "${args[@]}" build-for-testing
 else
-  xcodebuild "${args[@]}" -resultBundlePath build/Simulator.xcresult test-without-building
+  xcodebuild "${args[@]:1}" -resultBundlePath build/Simulator.xcresult test-without-building
+  xcrun xcresulttool get test-results summary --path build/Simulator.xcresult > build/tests.json
+  python3 -c 'import json; s=json.load(open("build/tests.json")); print(s["result"], s["passedTests"], "iPhone tests passed"); assert s["passedTests"] >= 3 and s["failedTests"] == 0'
 fi

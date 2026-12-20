@@ -1,9 +1,10 @@
 import XCTest
-#if canImport(CoreGraphics)
-import CoreGraphics
-#endif
 
 @testable import TableCore
+
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#endif
 
 final class ModelTests: XCTestCase {
   func testConfiguration() {

@@ -46,17 +46,29 @@ struct Service {
   }
   private func request<T: Decodable>(
     _ type: T.Type, _ url: String, method: String = "GET", content: Data? = nil,
-    headers: [String: String] = [:], session: URLSession = .shared
+    headers: [String: String] = [:], session: URLSession = .shared,
+    receive: (([WebCookie]) -> Void)? = nil
   ) async throws -> T {
     guard let dest = URL(string: url) else { throw Problem("Invalid address.") }
     var req = URLRequest(url: dest, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
     req.httpMethod = method
     req.httpBody = content
+    if headers["Cookie"] != nil { req.httpShouldHandleCookies = false }
     for (key, value) in headers { req.setValue(value, forHTTPHeaderField: key) }
     let (data, response) = try await session.data(for: req)
     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
       let failure = try? JSONDecoder().decode(ServerFailure.self, from: data)
       throw Problem(failure?.error ?? "Couldn’t reach CardArena. Try again.")
+    }
+    if let receive {
+      let responseCookies = http.value(forHTTPHeaderField: "Set-Cookie") ?? ""
+      let parsed = HTTPCookie.cookies(
+        withResponseHeaderFields: ["Set-Cookie": responseCookies], for: dest)
+      let stored = session.configuration.httpCookieStorage?.cookies(for: dest) ?? []
+      receive(
+        (parsed + stored.filter { item in !parsed.contains { $0.name == item.name } }).map {
+          WebCookie(name: $0.name, value: $0.value)
+        })
     }
     return try JSONDecoder().decode(type, from: data)
   }
@@ -91,7 +103,14 @@ struct Service {
     struct Callback: Decodable { let url: String }
     let client = URLSession(configuration: .ephemeral)
     defer { client.finishTasksAndInvalidate() }
-    let csrf = try await request(CSRF.self, web + "/api/auth/csrf", session: client)
+    var challenge = [WebCookie]()
+    let csrf = try await request(CSRF.self, web + "/api/auth/csrf", session: client) {
+      challenge = $0
+    }
+    guard let token = challenge.first(where: { $0.name.hasSuffix("authjs.csrf-token") }) else {
+      throw Problem("Unable to start sign-in. Try again.")
+    }
+    var cookies = [WebCookie]()
     var values = fields
     values["csrfToken"] = csrf.csrfToken
     values["callbackUrl"] = web + "/"
@@ -105,7 +124,9 @@ struct Service {
       content: Data(content.utf8),
       headers: [
         "Content-Type": "application/x-www-form-urlencoded", "X-Auth-Return-Redirect": "1",
-      ], session: client)
+        "Cookie": token.name + "=" + token.value,
+      ], session: client
+    ) { cookies = $0.filter { $0.name.contains("authjs.session-token") } }
     let query = URLComponents(string: res.url)?.queryItems ?? []
     if query.contains(where: { $0.name == "error" }) {
       let code = query.first { $0.name == "code" }?.value ?? ""
@@ -115,9 +136,6 @@ struct Service {
           "invalid": "Check your name and password.",
         ][code] ?? "Check your username, password or recovery code.")
     }
-    let cookies = (client.configuration.httpCookieStorage?.cookies ?? []).filter {
-      $0.name.contains("authjs.session-token")
-    }.map { WebCookie(name: $0.name, value: $0.value) }
     return (try await refresh(cookies), cookies)
   }
 }
