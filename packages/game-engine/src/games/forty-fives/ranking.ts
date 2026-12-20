@@ -8,13 +8,9 @@ import { Rank, Suit, type Card } from "@card-game/shared-types";
  *  1. The 5 of trump, the jack of trump and the ace of hearts are the top three
  *     trumps, in that order, whatever the trump suit is. The ace of hearts is
  *     trump even when hearts are not.
- *  2. Everything else follows "highest in red, lowest in black": in a red suit
- *     the numerals run high to low as you would expect, and in a black suit
- *     they run the other way, so the 2 is the highest numeral and the 10 the
- *     lowest.
- *
- * Strength is therefore not a function of rank, nor of rank plus "is it trump".
- * It depends on the colour of the suit, so it is written out as an order.
+ *  2. In a plain suit, low numbers win in black and high numbers win in red.
+ *     Auction to 120 ranks the remaining trumps high to low in all four suits.
+ *     Older tables keep the original low-to-high order for black trumps.
  */
 const RED = new Set<Suit>([Suit.Hearts, Suit.Diamonds]);
 export const isRed = (suit: Suit) => RED.has(suit);
@@ -38,7 +34,7 @@ export function effectiveSuit(card: Card, trump: Suit): Suit {
  * Trump, strongest first. Built rather than hard-coded per suit so the two
  * rules above stay visible.
  */
-export function trumpOrder(trump: Suit): Card[] {
+export function trumpOrder(trump: Suit, auction120 = false): Card[] {
   const order: Card[] = [
     { rank: Rank.Five, suit: trump },
     { rank: Rank.Jack, suit: trump },
@@ -61,7 +57,8 @@ export function trumpOrder(trump: Suit): Card[] {
     Rank.Three,
     Rank.Two,
   ];
-  const ordered = isRed(trump) ? numerals : [...numerals].reverse();
+  const ordered =
+    auction120 || isRed(trump) ? numerals : [...numerals].reverse();
   for (const rank of ordered) order.push({ rank, suit: trump });
   return order;
 }
@@ -102,7 +99,7 @@ const cardKey = (card: Card) => `${card.rank}${card.suit}`;
  * decides by comparing only cards that are trump or of the led suit.
  */
 export function strength(card: Card, trump: Suit, auction120 = false): number {
-  const trumps = trumpOrder(trump);
+  const trumps = trumpOrder(trump, auction120);
   const inTrump = trumps.findIndex((other) => cardKey(other) === cardKey(card));
   if (inTrump >= 0) return 1000 - inTrump;
   if (auction120 && card.suit === Suit.Diamonds && card.rank === Rank.Ace)

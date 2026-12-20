@@ -14,7 +14,7 @@ function table(maxPlayers = 4) {
   game.startGame();
   return game;
 }
-function bid(game: FortyFivesEngine) {
+function bid(game: FortyFivesEngine, trump = Suit.Clubs) {
   const state = game.getState(),
     dealer = game.getDealerSeat();
   while (state.currentPlayerSeat !== dealer)
@@ -22,10 +22,76 @@ function bid(game: FortyFivesEngine) {
   expect(game.getLegalBids(dealer)).toEqual([15]);
   game.placeBid(dealer, 15);
   expect(game.getVisibleState(dealer).kitty).toBeUndefined();
-  game.callTrump(dealer, Suit.Clubs);
+  game.callTrump(dealer, trump);
   return dealer;
 }
 describe("Auction to 120", () => {
+  describe.each([Suit.Clubs, Suit.Spades])("black suit %s", (suit) => {
+    const two: Card = { rank: 2, suit };
+    const three: Card = { rank: 3, suit };
+
+    it("reverses only the plain numbers and keeps the special trumps on top", () => {
+      const plain = [13, 12, 11, 14, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((rank) =>
+        strength({ rank, suit }, Suit.Hearts, true),
+      );
+      const trump = [5, 11, 14, 13, 12, 10, 9, 8, 7, 6, 4, 3, 2].map((rank) =>
+        strength({ rank, suit }, suit, true),
+      );
+      trump.splice(2, 0, strength({ rank: 14, suit: Suit.Hearts }, suit, true));
+      for (const powers of [plain, trump]) {
+        for (let i = 1; i < powers.length; i++)
+          expect(powers[i - 1]).toBeGreaterThan(powers[i]);
+      }
+    });
+
+    it.each([false, true])(
+      "awards the trick and the bonus with trump status %s",
+      (isTrump) => {
+        const game = table(2);
+        const leader = bid(game, isTrump ? suit : Suit.Diamonds);
+        const other = 1 - leader;
+        const s = game.getState();
+        for (const p of s.players)
+          game.keep(p.seatIndex, p.hand.slice(0, 5), 0);
+        s.players[leader].hand = [two];
+        s.players[other].hand = [three];
+        game.playCard(leader, two);
+        game.playCard(other, three);
+        const winner = isTrump ? other : leader;
+        expect(s.players[winner].tricksWon).toBe(1);
+        const restored = table(2);
+        restored.restore(JSON.parse(JSON.stringify(game.serialize())));
+        const view = restored.getVisibleState(leader);
+        expect(view.highTrumpSeat).toBe(isTrump ? other : undefined);
+        expect(view.highTrumpCard).toEqual(isTrump ? three : undefined);
+        expect(view.roundScores[other]).toBe(isTrump ? 10 : 0);
+      },
+    );
+    it("rebuilds a live bonus from an older save without awarding the current trick early", () => {
+      const game = table(2);
+      const leader = bid(game, suit),
+        other = 1 - leader;
+      const s = game.getState();
+      for (const p of s.players) game.keep(p.seatIndex, p.hand.slice(0, 5), 0);
+      const ten: Card = { rank: 10, suit };
+      s.players[leader].hand = [two, { rank: 4, suit }];
+      s.players[other].hand = [three, ten];
+      game.playCard(leader, two);
+      game.playCard(other, three);
+      game.playCard(other, ten);
+      const old = {
+        ...game.serialize(),
+        highTrump: undefined,
+        highTrumpSeat: leader,
+        highTrumpStrength: strength(two, suit),
+      };
+      const restored = table(2);
+      restored.restore(JSON.parse(JSON.stringify(old)));
+      expect(restored.getVisibleState(leader).highTrumpCard).toEqual(three);
+      restored.playCard(leader, { rank: 4, suit });
+      expect(restored.getVisibleState(leader).highTrumpCard).toEqual(ten);
+    });
+  });
   it.each([2, 4, 6])(
     "completes a match at %i seats without duplicate cards or hidden information",
     (count) => {

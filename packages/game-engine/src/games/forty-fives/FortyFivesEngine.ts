@@ -8,6 +8,7 @@ import {
   type GameConfig,
   type GameState,
   type PlayerState,
+  type PlayedCard,
   type TrickResult,
   type VisibleGameState,
 } from "@card-game/shared-types";
@@ -53,9 +54,8 @@ export class FortyFivesEngine extends GameEngine {
   /** Seat that won the auction; -1 until the bidding ends. */
   private declarer = -1;
   private contract = 0;
-  /** Seat that played the highest trump so far this hand, or -1. */
-  private highTrumpSeat = -1;
-  private highTrumpStrength = -1;
+  /** Store the actual play so the bonus and the recap always identify the same card. */
+  private highTrump?: PlayedCard;
 
   constructor(gameId: string, config?: Partial<GameConfig>) {
     const seats = config?.maxPlayers ?? 4;
@@ -159,8 +159,7 @@ export class FortyFivesEngine extends GameEngine {
     this.state.playedCards = [];
     this.declarer = -1;
     this.contract = 0;
-    this.highTrumpSeat = -1;
-    this.highTrumpStrength = -1;
+    this.highTrump = undefined;
     this.state.dealerSeat = this.dealerSeat;
 
     const deck = shuffleDeck(createStandardDeck());
@@ -352,9 +351,11 @@ export class FortyFivesEngine extends GameEngine {
     // Playing off-suit while holding the led suit is only allowed when every
     // card of that suit still in hand is a top trump the player may renege.
     if (ledSuit !== trump) return this.auction120 && isTrump(card, trump);
-    const ledStrength = strength(led, trump);
+    const ledStrength = strength(led, trump, this.auction120);
     return followers.every(
-      (c) => isTopTrump(c, trump) && strength(c, trump) > ledStrength,
+      (c) =>
+        isTopTrump(c, trump) &&
+        strength(c, trump, this.auction120) > ledStrength,
     );
   }
 
@@ -367,6 +368,19 @@ export class FortyFivesEngine extends GameEngine {
   }
 
   // ── Tricks ──
+
+  private trackHighTrump(plays: PlayedCard[], trump: Suit): void {
+    for (const play of plays) {
+      if (!isTrump(play.card, trump)) continue;
+      if (
+        !this.highTrump ||
+        strength(play.card, trump, this.auction120) >
+          strength(this.highTrump.card, trump, this.auction120)
+      ) {
+        this.highTrump = play;
+      }
+    }
+  }
 
   resolveTrick(): TrickResult {
     const trick = this.state.currentTrick;
@@ -390,14 +404,7 @@ export class FortyFivesEngine extends GameEngine {
         winner = play;
     }
     // The highest trump played all hand is worth five at the end of it.
-    for (const play of trick) {
-      if (!isTrump(play.card, trump)) continue;
-      const power = strength(play.card, trump);
-      if (power > this.highTrumpStrength) {
-        this.highTrumpStrength = power;
-        this.highTrumpSeat = play.seatIndex;
-      }
-    }
+    this.trackHighTrump(trick, trump);
     return {
       winningSeat: winner.seatIndex,
       cards: [...trick],
@@ -413,8 +420,8 @@ export class FortyFivesEngine extends GameEngine {
     const taken = new Array(2).fill(0);
     for (const player of this.state.players)
       taken[this.teamOf(player.seatIndex)] += player.tricksWon * TRICK_POINTS;
-    if (this.highTrumpSeat >= 0)
-      taken[this.teamOf(this.highTrumpSeat)] += HIGH_TRUMP_BONUS;
+    if (this.highTrump)
+      taken[this.teamOf(this.highTrump.seatIndex)] += HIGH_TRUMP_BONUS;
 
     const declaringTeam = this.teamOf(this.declarer);
     for (const team of this.teams()) {
@@ -480,16 +487,8 @@ export class FortyFivesEngine extends GameEngine {
       handSize: HAND_SIZE,
       winnerSeat:
         base.phase === GamePhase.GameOver ? this.getWinnerSeat() : undefined,
-      highTrumpSeat: this.highTrumpSeat < 0 ? undefined : this.highTrumpSeat,
-      highTrumpCard:
-        this.highTrumpSeat < 0 || !this.state.trumpSuit
-          ? undefined
-          : this.state.playedCards?.find(
-              (play) =>
-                play.seatIndex === this.highTrumpSeat &&
-                strength(play.card, this.state.trumpSuit!) ===
-                  this.highTrumpStrength,
-            )?.card,
+      highTrumpSeat: this.highTrump?.seatIndex,
+      highTrumpCard: this.highTrump?.card,
       legalBids: this.getLegalBids(seatIndex),
       legalTrumpCalls: this.getLegalTrumpCalls(seatIndex),
       declarerSeat: this.declarer >= 0 ? this.declarer : undefined,
@@ -508,8 +507,7 @@ export class FortyFivesEngine extends GameEngine {
       dealerSeat: this.dealerSeat,
       declarer: this.declarer,
       contract: this.contract,
-      highTrumpSeat: this.highTrumpSeat,
-      highTrumpStrength: this.highTrumpStrength,
+      highTrump: this.highTrump,
     };
   }
 
@@ -521,8 +519,23 @@ export class FortyFivesEngine extends GameEngine {
     this.dealerSeat = (data.dealerSeat as number) ?? 0;
     this.declarer = (data.declarer as number) ?? -1;
     this.contract = (data.contract as number) ?? 0;
-    this.highTrumpSeat = (data.highTrumpSeat as number) ?? -1;
-    this.highTrumpStrength = (data.highTrumpStrength as number) ?? -1;
+    this.highTrump = data.highTrump as PlayedCard | undefined;
+    const { trumpSuit, phase, playedCards = [], currentTrick } = this.state;
+    if (this.highTrump || !trumpSuit || !playedCards.length) return;
+    // Older snapshots stored a ranking-dependent number. Keep the awarded
+    // bonus for settled hands. For live hands only count completed tricks.
+    if (phase === GamePhase.RoundScoring || phase === GamePhase.GameOver) {
+      this.highTrump = playedCards.find(
+        (play) =>
+          play.seatIndex === data.highTrumpSeat &&
+          strength(play.card, trumpSuit) === data.highTrumpStrength,
+      );
+    } else {
+      this.trackHighTrump(
+        playedCards.slice(0, playedCards.length - currentTrick.length),
+        trumpSuit,
+      );
+    }
   }
 
   getDealerSeat(): number {
@@ -535,6 +548,6 @@ export class FortyFivesEngine extends GameEngine {
     return this.contract;
   }
   getHighTrumpSeat(): number {
-    return this.highTrumpSeat;
+    return this.highTrump?.seatIndex ?? -1;
   }
 }

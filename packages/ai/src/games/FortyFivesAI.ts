@@ -24,7 +24,7 @@ export function handStrength(
   trump: Suit,
   auction120 = false,
 ): number {
-  const order = trumpOrder(trump);
+  const order = trumpOrder(trump, auction120);
   const rank = (card: Card) =>
     order.findIndex(
       (other) => other.rank === card.rank && other.suit === card.suit,

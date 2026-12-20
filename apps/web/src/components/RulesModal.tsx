@@ -189,8 +189,9 @@ const FORTY_FIVES_RULES = {
     {
       heading: "High to low",
       items: [
-        "Trump order is 5, J, A♥, ace of trump (if different), K, Q, then remaining numbers.",
-        "Plain suits start K, Q, J. Numbers run 10 down to 2 in red and 2 up to 10 in black. A♦ is lowest when plain. A black ace ranks just below the jack when plain.",
+        "Trump in any suit goes 5, J, A♥, ace of trump (if different), K, Q, 10, 9, 8, 7, 6, 4, 3, 2.",
+        "In clubs and spades, 2 beats 3 unless that suit is trump. When it’s trump, 3 beats 2.",
+        "Plain suits start K, Q, J. Black numbers run 2 up to 10, red numbers 10 down to 2. A plain black ace sits below J. A plain A♦ ranks last.",
       ],
     },
     {

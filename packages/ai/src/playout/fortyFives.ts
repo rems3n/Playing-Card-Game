@@ -5,7 +5,7 @@ import {
   type VisibleGameState,
 } from "@card-game/shared-types";
 import { Suit } from "@card-game/shared-types";
-import { FortyFivesEngine, isTrump, strength } from "@card-game/game-engine";
+import { FortyFivesEngine } from "@card-game/game-engine";
 import { determinize } from "./determinize.js";
 import { bestTrump, fortyFivesPlayCard, handStrength } from "../games/FortyFivesAI.js";
 
@@ -26,6 +26,7 @@ const teamOf = (seat: number, seats: number) => (seats === 2 ? seat : seat % 2);
  */
 function squaresWithBids(state: VisibleGameState): (hands: Card[][]) => boolean {
   const bids = state.bids ?? [];
+  const auction120 = state.config.targetScore === 120;
   return (hands) => {
     for (let seat = 0; seat < hands.length; seat++) {
       if (seat === state.mySeat) continue;
@@ -33,8 +34,8 @@ function squaresWithBids(state: VisibleGameState): (hands: Card[][]) => boolean 
       if (typeof bid !== "number") continue;
       const trump = state.trumpSuit;
       const points = trump && seat === state.declarerSeat
-        ? handStrength(hands[seat], trump)
-        : bestTrump(hands[seat]).points;
+        ? handStrength(hands[seat], trump, auction120)
+        : bestTrump(hands[seat], auction120).points;
       if (bid < 0 && points > 18) return false;
       if (bid > 0 && points < bid - 6) return false;
     }
@@ -71,16 +72,6 @@ export function imagine(state: VisibleGameState, hands: Card[][]): FortyFivesEng
     bids: state.bids ? [...state.bids] : undefined,
     playedCards: (state.playedCards ?? []).map((play) => ({ ...play })),
   };
-  // The high-trump bonus goes to whoever has played the strongest trump so
-  // far this hand, which the record of played cards says.
-  let highSeat = -1;
-  let high = -1;
-  const trump = state.trumpSuit!;
-  for (const play of [...(state.playedCards ?? []), ...state.currentTrick])
-    if (isTrump(play.card, trump) && strength(play.card, trump) > high) {
-      high = strength(play.card, trump);
-      highSeat = play.seatIndex;
-    }
   engine.restore({
     state: full,
     events: [],
@@ -88,8 +79,9 @@ export function imagine(state: VisibleGameState, hands: Card[][]): FortyFivesEng
     dealerSeat: state.dealerSeat ?? 0,
     declarer: state.declarerSeat ?? -1,
     contract: state.contract ?? 0,
-    highTrumpSeat: highSeat,
-    highTrumpStrength: high,
+    highTrump: state.highTrumpCard && state.highTrumpSeat !== undefined
+      ? { card: state.highTrumpCard, seatIndex: state.highTrumpSeat }
+      : undefined,
   });
   engine.setRoundPause(true);
   return engine;
@@ -171,8 +163,6 @@ function pointsWithTrump(state: VisibleGameState, hands: Card[][], trump: Suit):
     dealerSeat: state.dealerSeat ?? 0,
     declarer: state.mySeat,
     contract: 0,
-    highTrumpSeat: -1,
-    highTrumpStrength: -1,
   });
   engine.setRoundPause(true);
   return playOut(engine)[state.mySeat];

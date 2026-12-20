@@ -498,6 +498,25 @@ describe("Auction 45s on a phone", () => {
     });
   });
 
+  it("suggests the strongest five black trumps after picking up the kitty", () => {
+    showTable({
+      phase: GamePhase.Drawing,
+      currentTrick: [],
+      legalMoves: [],
+      trumpSuit: Suit.Spades,
+      myHand: [2, 3, 4, 5, 6, 7, 8, 10].map((rank) => ({
+        rank,
+        suit: Suit.Spades,
+      })),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Keep 5 cards" }));
+    expect(transport.emit).toHaveBeenCalledExactlyOnceWith("game:keep", {
+      gameId: "test-game",
+      roundNumber: 0,
+      cards: [5, 10, 8, 7, 6].map((rank) => ({ rank, suit: Suit.Spades })),
+    });
+  });
+
   it("marks kept cards and prevents submitting an empty draw", () => {
     const other = { rank: 9, suit: Suit.Clubs };
     showTable({

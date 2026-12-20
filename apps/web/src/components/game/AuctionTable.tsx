@@ -133,22 +133,9 @@ export function AuctionTable({
   const isTrump = (c: Card) => trump && (trump === c.suit || id(c) === "A♥");
   const min = s.minKeep ?? 1;
   const recommended = s.myHand.filter((c) => isTrump(c) || c.rank === 13);
-  const top = (c: Card) =>
-    id(c) === "A♥"
-      ? 2
-      : !isTrump(c)
-        ? 8
-        : c.rank === 5
-          ? 0
-          : c.rank === 11
-            ? 1
-            : c.rank === 14
-              ? 3
-              : c.rank === 13
-                ? 4
-                : c.rank === 12
-                  ? 5
-                  : 6;
+  // Every suit uses this descending order when trump. A♥ always comes third.
+  const trumpRanks = [5, 11, "A♥", 14, 13, 12, 10, 9, 8, 7, 6, 4, 3, 2];
+  const top = (c: Card) => trumpRanks.indexOf(id(c) === "A♥" ? "A♥" : c.rank);
   const defaults = [
     ...recommended.filter(isTrump).sort((a, b) => top(a) - top(b)),
     ...recommended.filter((c) => !isTrump(c)),

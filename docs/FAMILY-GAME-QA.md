@@ -101,19 +101,14 @@ credentials and is part of the outstanding device acceptance.
 
 ## 45s
 
-The table labelled 45s plays **Auction Forty-Fives**: a 52-card deck, five cards
-each, bidding 15/20/25/30, the 5 of trump and the ace of hearts above the jack,
-ranking that reverses in black suits, 5 points a trick with a highest-trump
-bonus, bid-or-lose scoring to 45, and reneging of the top three trumps.
-[FORTY-FIVES.md](FORTY-FIVES.md) records the ranking in full and names the
-variant rules that are deliberately not implemented. The Euchre engine it
-replaced has been removed along with its tests, its AI and its 24-card deck.
+The family table plays **Auction Forty-Fives to 120** with a three-card kitty
+and a draw. The top trumps are 5, J and A♥. In clubs and spades check that
+2 beats 3 in a plain suit and 3 beats 2 in trump. The high-trump bonus must
+use the same order. See [the full house rules](FORTY-FIVES.md).
 
-Rules coverage: `FortyFivesRules.test.ts` (32 tests) checks the ranking against
-tables transcribed independently from the rules, the auction including the
-dealer's hold and the stuck dealer, six reneging cases, and the scoring;
-`FortyFivesSimulation.test.ts` (60 tests) plays seeded complete games at every
-supported seat count.
+`Auction120.test.ts` covers the family rules and complete matches with two,
+four or six players. `FortyFivesRules.test.ts` and `FortyFivesSimulation.test.ts`
+also exercise the separate legacy 45-point rules.
 
 ## Remaining release work identified by review
 

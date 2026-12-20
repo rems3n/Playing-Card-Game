@@ -91,6 +91,20 @@ describe("imagining the cards this seat cannot see", () => {
 });
 
 describe("the 45s playout", () => {
+  it.each([Suit.Clubs, Suit.Spades])("uses the family order for %s in leads and simulated bonuses", (suit) => {
+    const engine = new FortyFivesEngine("family", { maxPlayers: 2, targetScore: 120 });
+    const two = card(Rank.Two, suit), three = card(Rank.Three, suit);
+    const view = engine.getVisibleState(0);
+    view.phase = GamePhase.Playing;
+    view.legalMoves = [two, three];
+    view.trumpSuit = Suit.Diamonds;
+    expect(fortyFivesPlayCard(view)).toEqual(two);
+    view.trumpSuit = suit;
+    expect(fortyFivesPlayCard(view)).toEqual(three);
+    view.playedCards = [{seatIndex: 0, card: two}, {seatIndex: 1, card: three}];
+    expect(imagine(view, [[], []]).getHighTrumpSeat()).toBe(1);
+  });
+
   it("chooses at least as well as the simple line, without wasting the five", () => {
     const engine = fortyFivesAtPlay(3);
     const seat = engine.getState().currentPlayerSeat;
