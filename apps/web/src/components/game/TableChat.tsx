@@ -47,25 +47,26 @@ function wav(raw: ArrayBuffer) {
     view.setUint16(offset, value, true);
   return new Blob([bytes, raw], { type: "audio/wav" });
 }
-function Player({ raw }: { raw: ArrayBuffer }) {
+function Player({ raw, play = false }: { raw: ArrayBuffer; play?: boolean }) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(wav(raw));
     const el = ref.current!;
     el.src = url;
+    if (play) void el.play().catch(() => {});
     return () => {
       el.pause();
       URL.revokeObjectURL(url);
     };
-  }, [raw]);
+  }, [raw, play]);
   return <audio controls ref={ref} preload="metadata" />;
 }
 function Clip({ msg }: { msg: TableMessage }) {
   const socket = useSocket();
   const [audio, setAudio] = useState<ArrayBuffer>();
-  const [label, setLabel] = useState("Load voice note · " + msg.seconds + "s");
+  const [label, setLabel] = useState("Play voice note · " + msg.seconds + "s");
   return audio ? (
-    <Player raw={audio} />
+    <Player raw={audio} play />
   ) : (
     <button
       onClick={() => {
@@ -221,7 +222,15 @@ function Recorder({
   );
 }
 
-export function TableChat({ gameId, me }: { gameId: string; me: number }) {
+export function TableChat({
+  gameId,
+  me,
+  yourTurn,
+}: {
+  gameId: string;
+  me: number;
+  yourTurn: boolean;
+}) {
   const socket = useSocket();
   const [open, setOpen] = useState(false),
     [unread, setUnread] = useState(0),
@@ -331,11 +340,15 @@ export function TableChat({ gameId, me }: { gameId: string; me: number }) {
   }
   return (
     <>
-      <button className="ca-chat-open" onClick={show}>
+      <button
+        className="ca-chat-open"
+        aria-label={unread ? "Chat, " + unread + " unread" : "Chat"}
+        onClick={show}
+      >
         Chat{unread > 0 && <b>{unread}</b>}
       </button>
       {toast && (
-        <button role="status" className="ca-toast" onClick={show}>
+        <button aria-live="polite" className="ca-toast" onClick={show}>
           {toast}
         </button>
       )}
@@ -346,6 +359,11 @@ export function TableChat({ gameId, me }: { gameId: string; me: number }) {
               <h2 id="ca-chat-title">Table chat</h2>
               <button onClick={close}>Close</button>
             </header>
+            {yourTurn && (
+              <button className="chat-turn" aria-live="polite" onClick={close}>
+                Your turn · Back to table
+              </button>
+            )}
             <div className="ca-log" ref={list} role="log">
               {!messages.length && (
                 <p>
@@ -369,6 +387,7 @@ export function TableChat({ gameId, me }: { gameId: string; me: number }) {
             <div className="ca-emoji">
               {["👏", "😂", "❤️", "🔥", "😱", "👍"].map((text) => (
                 <button
+                  aria-label={"Send " + text}
                   key={text}
                   disabled={busy}
                   onClick={() => send({ text })}

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { ReadingSize } from "@/components/ReadingSize";
 import { RulesModal } from "@/components/RulesModal";
 
 const GAMES = [
@@ -67,11 +69,15 @@ export default function RulesPage() {
   >(null);
 
   return (
-    <div className="max-w-3xl mx-auto px-6 py-12">
+    <div className="rules-index max-w-3xl mx-auto px-3 py-4">
       <div className="mb-6">
-        <h1 className="font-serif text-4xl mb-3">Games & Rules</h1>
+        <div className="room-tools">
+          <Link href="/">← Play</Link>
+          <ReadingSize />
+        </div>
+        <h1 className="font-serif text-3xl">How to play</h1>
         <p className="text-[13px] text-[var(--text-secondary)]">
-          Learn how to play. Click the game to see the full rules.
+          Select a game to see the full rules.
         </p>
       </div>
 
@@ -80,11 +86,11 @@ export default function RulesPage() {
           <button
             key={game.type}
             onClick={() => setActiveGame(game.type)}
-            className="w-full text-left bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-subtle)] p-5 hover:border-[var(--border-medium)] hover:bg-[var(--bg-tertiary)] transition-all group"
+            className="w-full text-left bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-subtle)] p-4 hover:border-[var(--border-medium)] hover:bg-[var(--bg-tertiary)] transition-all group"
           >
             <div className="flex items-start gap-4">
               <div
-                className="w-12 h-12 rounded-lg flex items-center justify-center text-2xl shrink-0"
+                className="hidden sm:flex w-12 h-12 rounded-lg items-center justify-center text-2xl shrink-0"
                 style={{
                   backgroundColor: `color-mix(in srgb, ${game.color} 15%, transparent)`,
                 }}

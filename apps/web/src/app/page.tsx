@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ReadingSize } from "@/components/ReadingSize";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -42,7 +43,7 @@ export default function Home() {
           ? 4
           : seatChoices[seatChoices.length - 1];
   const [difficulty, setDifficulty] = useState(AIDifficulty.Intermediate);
-  const [mode, setMode] = useState<"friends" | "practice">("friends");
+  const [mode, setMode] = useState<"friends" | "practice" | "join">("friends");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -81,8 +82,20 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [busy]);
   async function start(join = false) {
-    if (!session?.user && !name.trim()) {
-      setError("Enter your name so everyone knows who is playing.");
+    if (!session?.user && (!name.trim() || name.trim() === "Guest")) {
+      setError("Enter a first name or nickname other than “Guest”.");
+      return;
+    }
+    const cleanCode = code
+      .trim()
+      .replace(/^[^?]*\/room\//i, "")
+      .split(/[?#]/)[0]
+      .replace(/[\s-]/g, "")
+      .toLowerCase();
+    if (join && !/^[a-z0-9]{8}$/.test(cleanCode)) {
+      setError(
+        "Enter all 8 letters and numbers from the invitation, or paste the invitation link.",
+      );
       return;
     }
     setBusy(true);
@@ -90,9 +103,7 @@ export default function Home() {
     try {
       await connectPlayer(name.trim() || undefined);
       if (join) {
-        if (!/^[a-z0-9]{8}$/i.test(code.trim()))
-          throw new Error("Enter the 8-character room code.");
-        router.push(`/room/${code.trim().toLowerCase()}`);
+        router.push("/room/" + cleanCode);
         return;
       }
       const config = {
@@ -140,9 +151,11 @@ export default function Home() {
           ))}
         </div>
         <div>
-          <p>PRIVATE TABLES</p>
-          <h1>{games[game]}</h1>
-          {game === GameType.FortyFives ? (
+          <p>CARD ARENA</p>
+          <h1>{mode === "join" ? "Join a game" : games[game]}</h1>
+          {mode === "join" ? (
+            <span>Use your invitation code</span>
+          ) : game === GameType.FortyFives ? (
             <span>Kitty & draw · First to 120</span>
           ) : (
             <span>Play with friends or practice with bots</span>
@@ -150,113 +163,138 @@ export default function Home() {
         </div>
       </section>
       <section className="ca-form">
-        {resume && <Link href={"/game/" + resume}>Resume your game →</Link>}
+        {resume && (
+          <Link className="resume-table" href={"/game/" + resume}>
+            Return to your game →
+          </Link>
+        )}
         <div className="mode-switch" role="group" aria-label="Play mode">
-          {(["friends", "practice"] as const).map((m) => (
+          {(["friends", "join", "practice"] as const).map((m) => (
             <button
               key={m}
+              disabled={busy}
               aria-pressed={m === mode}
               onClick={() => {
                 setMode(m);
                 setError("");
               }}
             >
-              {m === "friends" ? "With friends" : "Practice with bots"}
+              {m === "friends" ? "Host" : m === "join" ? "Join" : "Practice"}
             </button>
           ))}
         </div>
-        <label>
-          Your name
-          <input
-            value={session?.user?.name ?? name}
-            disabled={!!session?.user}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={50}
-            autoComplete="nickname"
-            placeholder="Your name"
-          />
-        </label>
-        <div className="ca-duo">
-          <label>
-            Game
-            <select
-              value={game}
-              onChange={(e) => setGame(e.target.value as GameType)}
-            >
-              {Object.entries(games).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Seats at the table
-            <select
-              value={seats}
-              disabled={seatChoices.length === 1}
-              onChange={(e) => setCount(Number(e.target.value))}
-            >
-              {seatChoices.map((n) => (
-                <option value={n} key={n}>
-                  {n} players
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <label className="ca-level">
-          {mode === "friends" ? "Bots in open seats" : "Bot difficulty"}
-          <select
-            value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value as AIDifficulty)}
-          >
-            <option value="beginner">Beginner</option>
-            <option value="intermediate">Medium</option>
-            <option value="expert">Expert</option>
-          </select>
-        </label>
-        {error && (
-          <p role="alert" className="notice error">
-            {error}
-          </p>
-        )}
-        <button
-          className="button primary full"
-          disabled={busy}
-          onClick={() => start()}
+        <form
+          className="start-game"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy) void start(mode === "join");
+          }}
         >
-          {busy
-            ? "Connecting…"
-            : mode === "friends"
-              ? "Create a private table"
-              : "Start practice"}{" "}
-          <span aria-hidden>→</span>
-        </button>
-        {mode === "friends" && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void start(true);
-            }}
-          >
+          <p>
+            {mode === "friends"
+              ? "Create a table, then invite friends."
+              : mode === "join"
+                ? "Enter the code or paste the link from your host."
+                : "Play against the computer at your own pace."}
+          </p>
+          <label>
+            Your name
             <input
-              aria-label="Room code"
-              placeholder="Room code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              maxLength={8}
-              autoCapitalize="none"
-              spellCheck={false}
+              value={session?.user?.name ?? name}
+              disabled={!!session?.user}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={50}
+              autoComplete="nickname"
+              placeholder="Your name"
             />
-            <button
-              className="button secondary"
-              disabled={busy || !code.trim()}
-            >
-              Join a table
-            </button>
-          </form>
-        )}
+          </label>
+          {mode === "join" ? (
+            <label>
+              Room code or link
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="8-character code"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </label>
+          ) : (
+            <>
+              <div className="ca-duo">
+                <label>
+                  Game
+                  <select
+                    aria-label="Game"
+                    value={game}
+                    onChange={(e) => setGame(e.target.value as GameType)}
+                  >
+                    {Object.entries(games).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Players
+                  <select
+                    aria-label="Players"
+                    value={seats}
+                    disabled={seatChoices.length === 1}
+                    onChange={(e) => setCount(Number(e.target.value))}
+                  >
+                    {seatChoices.map((n) => (
+                      <option value={n} key={n}>
+                        {n} players
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <details className="bot-options">
+                <summary>
+                  Computer players ·{" "}
+                  {difficulty === AIDifficulty.Intermediate
+                    ? "Medium"
+                    : difficulty === AIDifficulty.Beginner
+                      ? "Beginner"
+                      : "Expert"}
+                </summary>
+                <label className="ca-level">
+                  Difficulty
+                  <select
+                    value={difficulty}
+                    onChange={(e) =>
+                      setDifficulty(e.target.value as AIDifficulty)
+                    }
+                  >
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Medium</option>
+                    <option value="expert">Expert</option>
+                  </select>
+                </label>
+              </details>
+            </>
+          )}
+          {error && (
+            <p role="alert" className="notice error">
+              {error}
+            </p>
+          )}
+          <button className="button primary full" disabled={busy} type="submit">
+            {busy
+              ? "Connecting…"
+              : mode === "friends"
+                ? "Create a private table"
+                : mode === "join"
+                  ? "Join table"
+                  : "Start practice"}{" "}
+            <span aria-hidden>→</span>
+          </button>
+        </form>
         {!connection.connected && (
           <p role="status">
             {connection.message || "Connecting…"}{" "}
@@ -264,7 +302,7 @@ export default function Home() {
           </p>
         )}
         <footer>
-          No account needed <Link href="/rules">How to play →</Link>
+          <ReadingSize /> <Link href="/rules">How to play →</Link>
         </footer>
       </section>
     </div>

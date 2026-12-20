@@ -12,6 +12,7 @@ import { useSocket } from "@/hooks/useSocket";
 import { Dialog } from "../Dialog";
 import { RulesModal } from "../RulesModal";
 import { useConnection } from "../ConnectionProvider";
+import { ReadingSize } from "../ReadingSize";
 import { TableChat } from "./TableChat";
 
 const symbol: Record<string, string> = { H: "♥", D: "♦", C: "♣", S: "♠" };
@@ -23,6 +24,10 @@ const suitName: Record<string, string> = {
 };
 const rank = (c: Card) => ["J", "Q", "K", "A"][c.rank - 11] ?? String(c.rank);
 const id = (c: Card) => rank(c) + symbol[c.suit];
+const cardName = (c: Card) =>
+  (["Jack", "Queen", "King", "Ace"][c.rank - 11] ?? String(c.rank)) +
+  " of " +
+  suitName[c.suit];
 const red = (s: string) => s === "H" || s === "D";
 const signed = (n: number) => (n > 0 ? "+" + n : n);
 function Face({ card }: { card: Card }) {
@@ -61,6 +66,7 @@ export function AuctionTable({
 
   const [menu, setMenu] = useState(false),
     [rules, setRules] = useState(false);
+  const [previous, setPrevious] = useState<State["lastTrick"]>();
   const [elapsed, setElapsed] = useState(0);
   const [pending, setPending] = useState("");
   const [choice, setChoice] = useState<{
@@ -166,16 +172,26 @@ export function AuctionTable({
         ? keep.filter((k) => id(k) !== id(c))
         : [...keep, c];
       setPicked({ round: roundNumber, cards: next });
-    } else setChoice({ key, value: id(c) });
+    } else setChoice(value === id(c) ? undefined : { key, value: id(c) });
   }
   function trick(cards: PlayedCard[], winner?: number) {
     return (
       <div className="ca-trick">
         {cards.map(({ seatIndex: i, card }, index) => (
-          <div key={i} className={i === winner ? "ca-won" : ""}>
+          <div
+            key={i}
+            role="img"
+            aria-label={
+              name(i) +
+              ", " +
+              cardName(card) +
+              (i === winner ? ", winner" : index === 0 ? ", led" : "")
+            }
+            className={i === winner ? "ca-won" : ""}
+          >
             <Face card={card} />
             <small>
-              {i === winner ? "★ " : index === 0 ? "1·" : ""}
+              {i === winner ? "★ " : ""}
               {name(i)}
             </small>
           </div>
@@ -184,69 +200,139 @@ export function AuctionTable({
     );
   }
   const won = over && s.winnerSeat !== undefined && mySide(s.winnerSeat);
-  const title = over
-    ? won
-      ? teams
-        ? "Your team won"
-        : "You won"
-      : teams
-        ? "Other team won"
-        : name(them) + " won"
-    : scoring
-      ? "Hand complete"
-      : draw
-        ? s.myKeep
-          ? "Cards locked"
-          : "Choose cards to keep"
-        : review && last
-          ? name(last.winningSeat) + " won the trick"
-          : mine
-            ? auction
-              ? bidder === undefined
-                ? "Your bid"
-                : "Choose trump"
-              : s.currentTrick.length
-                ? "Your play"
-                : "Your lead"
-            : name(turn) +
-              (auction
-                ? bidder === undefined
-                  ? " to bid"
-                  : " to name trump"
-                : s.currentTrick.length
-                  ? " to play"
-                  : " to lead");
-  const hint = draw
-    ? s.myKeep
-      ? "Waiting for " +
-        players
-          .filter((p) => !s.keptSeats?.includes(p.seatIndex))
-          .map((p) => p.displayName)
-          .join(", ")
-      : "Keep " +
-        min +
-        "–5 · " +
-        (s.kitty ? "Kitty marked + · Tap to change" : "Tap cards to change")
-    : auction
-      ? bidder !== undefined
-        ? "The bidder takes the kitty after calling trump."
-        : s.legalBids?.length === 1 && s.legalBids[0] === 15
-          ? "Everyone passed. Dealer takes 15."
-          : high
-            ? "High bid " + high
-            : "Bid 15–30 or pass"
-      : review
-        ? "Winner leads next"
-        : play
-          ? s.currentTrick.length
-            ? "Trick " +
-              (s.trickNumber + 1) +
-              " of 5 · " +
-              (isTrump(s.currentTrick[0].card)
-                ? "Trump led"
-                : suitName[s.currentTrick[0].card.suit] + " led")
-            : "Trick " + (s.trickNumber + 1) + " of 5 · Lead any card"
-          : "";
+  const led = s.currentTrick[0]?.card;
+  const forced = s.legalBids?.length === 1 && s.legalBids[0] === 15;
+  const who = teams ? "your team" : "you";
+  const playedBy = bidder === undefined ? "" : name(bidder);
+  const tricksWon = (side: number) =>
+    players
+      .filter((p) => p.seatIndex % 2 === side)
+      .reduce((n, p) => n + p.tricksWon, 0);
+  const pointsWon = (side: number) =>
+    5 * tricksWon(side) +
+    (s.highTrumpSeat !== undefined && s.highTrumpSeat % 2 === side ? 5 : 0);
+  function guidance(): [string, string] {
+    if (over || scoring) {
+      const result = won
+        ? teams
+          ? "Your team won!"
+          : "You won!"
+        : teams
+          ? "Other team won"
+          : name(them) + " won";
+      const total = bidder === undefined ? 0 : pointsWon(bidder % 2);
+      const contract =
+        bidder === undefined
+          ? ""
+          : playedBy +
+            " bid " +
+            s.contract +
+            ". " +
+            (mySide(bidder)
+              ? teams
+                ? "Your team"
+                : "You"
+              : teams
+                ? "Their team"
+                : playedBy) +
+            " took " +
+            total +
+            " points" +
+            (total < (s.contract ?? 0) ? ", so the bid is deducted." : ".");
+      return [over ? result : "Hand complete", contract];
+    }
+    if (draw) {
+      if (s.myKeep)
+        return [
+          "Your cards are saved",
+          "Waiting for " +
+            players
+              .filter((p) => !s.keptSeats?.includes(p.seatIndex))
+              .map((p) => p.displayName)
+              .join(", "),
+        ];
+      return [
+        "Which cards will you keep?",
+        "Tap to change your picks. You keep the checked cards.",
+      ];
+    }
+    if (review && last)
+      return [
+        name(last.winningSeat) + " won the trick",
+        s.myHand.length ? "The winner leads next." : "That was the last trick.",
+      ];
+    if (auction) {
+      if (bidder !== undefined)
+        return mine
+          ? [
+              "Choose trump",
+              "Pick a suit to beat the others. You’ll get three extra cards.",
+            ]
+          : [
+              name(turn) + " is choosing trump",
+              "You’ll choose which cards to keep next.",
+            ];
+      if (!mine)
+        return [
+          name(turn) + " is bidding",
+          high
+            ? "Highest bid so far is " + high + "."
+            : "Each trick is worth 5 points.",
+        ];
+      if (forced)
+        return ["Your bid is 15", "Everyone passed. As dealer, you take 15."];
+      if (s.legalBids?.length === 1)
+        return ["Only a pass is left", "30 is the highest possible bid."];
+      return [
+        "Your turn to bid",
+        high
+          ? "Bid more than " + high + " points or pass."
+          : "How many points can " + who + " take? Each trick is worth 5.",
+      ];
+    }
+    if (!mine)
+      return [
+        name(turn) + " is playing",
+        led
+          ? (isTrump(led) ? "Trump" : suitName[led.suit]) +
+            " led. Wait for your turn."
+          : "They’ll play the first card.",
+      ];
+    if (selected)
+      return [
+        "You chose the " + cardName(selected),
+        "Tap Play below or choose a different card.",
+      ];
+    if (!led)
+      return ["Your turn to lead", "Choose any card to start this trick."];
+    if (s.legalMoves.length === 1)
+      return [
+        "Your turn",
+        "Only the " + cardName(s.legalMoves[0]) + " can be played.",
+      ];
+    if (
+      isTrump(led) &&
+      s.legalMoves.length === s.myHand.length &&
+      s.myHand.some(isTrump) &&
+      !s.myHand.every(isTrump)
+    )
+      return ["Your turn", "You may save your high trump. Play any card."];
+    if (s.legalMoves.length === s.myHand.length)
+      return [
+        "Your turn",
+        (isTrump(led) ? "Trump" : suitName[led.suit]) +
+          " led. You can play any card.",
+      ];
+    return [
+      "Your turn",
+      isTrump(led)
+        ? "Trump led. Choose a trump card."
+        : "Follow " +
+          suitName[led.suit].toLowerCase() +
+          (s.legalMoves.some(isTrump) ? " or play trump." : "."),
+    ];
+  }
+  const [title, hint] = guidance();
   const options =
     bidder === undefined
       ? (s.legalBids ?? [])
@@ -256,28 +342,44 @@ export function AuctionTable({
       <div className="ca-table">
         <header>
           <button onClick={() => setMenu(true)} aria-label="Table menu">
-            ☰
+            Menu
           </button>
           <div className="ca-score">
             <span>
               {label(us)} <b>{s.scores[us]}</b>
             </span>
-            <small>/ 120</small>
+            <small>
+              Goal
+              <br />
+              120
+            </small>
             <span>
               <b>{s.scores[them]}</b> {label(them)}
             </span>
           </div>
-          <TableChat gameId={gameId} me={me} />
+          <TableChat
+            gameId={gameId}
+            me={me}
+            yourTurn={mine || (draw && !s.myKeep)}
+          />
         </header>
         <div className="ca-info">
-          <span>Hand {roundNumber + 1}</span>
+          <span>
+            {play || review
+              ? "Trick " +
+                ((review && last ? last.trickNumber : s.trickNumber) + 1) +
+                "/5"
+              : "Hand " + (roundNumber + 1)}
+          </span>
           <span>
             {bidder !== undefined
               ? name(bidder) + " bid " + s.contract
               : "Auction 45s"}
           </span>
           <strong>
-            {trump ? symbol[trump] + " " + suitName[trump] : "No trump yet"}
+            {trump
+              ? "Trump " + symbol[trump] + " " + suitName[trump]
+              : "Bidding"}
           </strong>
         </div>
         {!connection.connected && (
@@ -327,60 +429,59 @@ export function AuctionTable({
             );
           })}
         <div className="ca-body">
-          <div className="ca-felt">
-            <div
-              className="ca-players"
-              style={{
-                gridTemplateColumns:
-                  "repeat(" +
-                  (players.length === 6 ? 3 : 2) +
-                  ",minmax(0,1fr))",
-              }}
-            >
-              {players.map(({ seatIndex: i, isAI, tricksWon: t }) => {
-                const bid = s.bids?.[i],
-                  active = draw
-                    ? !s.keptSeats?.includes(i)
-                    : (auction || play) && i === turn;
-                return (
-                  <div
-                    key={i}
-                    className={
-                      (active ? "ca-active " : "") + (mySide(i) ? "ca-us" : "")
-                    }
-                  >
-                    <b>
-                      {name(i)}
-                      {s.dealerSeat === i ? " · D" : ""}
-                    </b>
-                    <small>
-                      {i === me
-                        ? ""
-                        : (teams && mySide(i)
-                            ? "Partner"
-                            : isAI
-                              ? "Bot"
-                              : "Rival") + " · "}
-                      {auction
-                        ? bid == null
-                          ? active
-                            ? "Bidding"
-                            : "Waiting"
-                          : bid < 0
-                            ? "Pass"
-                            : bid
-                        : draw
-                          ? active
-                            ? "Picking"
-                            : "Ready"
-                          : t + (t === 1 ? " trick" : " tricks")}
-                    </small>
-                  </div>
-                );
-              })}
+          <div
+            className="ca-felt"
+            data-picking={draw && !s.myKeep}
+            data-trump-call={auction && mine && bidder !== undefined}
+          >
+            <div className="ca-players" role="group" aria-label="Players">
+              {[us, them].map((side) => (
+                <div
+                  className={"ca-side " + (side === us ? "ca-us" : "")}
+                  key={side}
+                >
+                  {teams && (
+                    <span>{side === us ? "Your team" : "Other team"}</span>
+                  )}
+                  {players
+                    .filter((p) => p.seatIndex % 2 === side)
+                    .map(
+                      ({ seatIndex: i, tricksWon: t, displayName, isAI }) => {
+                        const bid = s.bids?.[i],
+                          active = draw
+                            ? !s.keptSeats?.includes(i)
+                            : (auction || play) && i === turn;
+                        const action = auction
+                          ? bid == null
+                            ? active
+                              ? "Bidding"
+                              : "Waiting"
+                            : bid < 0
+                              ? "Pass"
+                              : "Bid " + bid
+                          : draw
+                            ? active
+                              ? "Picking"
+                              : "Ready"
+                            : t + (t === 1 ? " trick" : " tricks");
+                        return (
+                          <div
+                            key={i}
+                            className={active ? "ca-active" : ""}
+                            aria-current={active ? "step" : undefined}
+                            title={displayName + (isAI ? " (computer)" : "")}
+                          >
+                            <b>{name(i)}</b>
+                            <small>{action}</small>
+                          </div>
+                        );
+                      },
+                    )}
+                </div>
+              ))}
             </div>
             <div className="ca-center" data-mine={mine || (draw && !s.myKeep)}>
-              <div role="status">
+              <div role="status" aria-atomic="true">
                 <h1>{title}</h1>
                 {hint && <p>{hint}</p>}
               </div>
@@ -391,12 +492,10 @@ export function AuctionTable({
                       <span key={i}>
                         {label(i)} <b>{signed(s.roundScores[i])}</b>
                         <small>
-                          {players
-                            .filter((p) => p.seatIndex % 2 === i)
-                            .reduce((n, p) => n + p.tricksWon, 0)}{" "}
-                          × 5
+                          {tricksWon(i)}{" "}
+                          {tricksWon(i) === 1 ? "trick" : "tricks"} × 5
                         </small>{" "}
-                        {s.roundScores[i] < 0 ? "Set" : ""}
+                        {s.roundScores[i] < 0 ? "Missed bid" : ""}
                       </span>
                     ))}
                   </div>
@@ -406,7 +505,7 @@ export function AuctionTable({
                         id(s.highTrumpCard) +
                         " · " +
                         name(s.highTrumpSeat) +
-                        " +5"
+                        " · 5 points"
                       : "No trump played"}
                   </p>
                   {over && s.scores.every((n) => n >= 120) && (
@@ -421,7 +520,7 @@ export function AuctionTable({
                   )}
                   {over && saved && <p>Saved to My games</p>}
                   {last && (
-                    <button onClick={() => setMenu(true)}>
+                    <button onClick={() => setPrevious(last)}>
                       Review last trick
                     </button>
                   )}
@@ -431,7 +530,7 @@ export function AuctionTable({
               ) : play && s.currentTrick.length ? (
                 trick(s.currentTrick)
               ) : auction && mine ? (
-                <div className="ca-options">
+                <div className="ca-options" data-suits={bidder !== undefined}>
                   {options.map((o) => (
                     <button
                       key={o}
@@ -446,19 +545,35 @@ export function AuctionTable({
                         typeof o === "string" && red(o) ? "ca-red" : ""
                       }
                       aria-pressed={value === o}
+                      disabled={locked}
                       onClick={() => setChoice({ key, value: o })}
                     >
-                      {typeof o === "number"
-                        ? o === -1
-                          ? "Pass"
-                          : o
-                        : symbol[o]}
+                      {typeof o === "number" ? (
+                        o === -1 ? (
+                          "Pass"
+                        ) : (
+                          o
+                        )
+                      ) : (
+                        <>
+                          <span>{symbol[o]}</span>
+                          <small>{suitName[o]}</small>
+                        </>
+                      )}
                     </button>
                   ))}
                 </div>
               ) : draw ? (
                 <span className="ca-count">
-                  {s.keptSeats?.length ?? 0} / {players.length} ready
+                  {s.myKeep
+                    ? (s.keptSeats?.length ?? 0) +
+                      " of " +
+                      players.length +
+                      " ready"
+                    : "Keep " +
+                      min +
+                      " to 5" +
+                      (s.kitty ? " · + marks the kitty" : "")}
                 </span>
               ) : (
                 <span className="ca-mark" aria-hidden>
@@ -471,24 +586,13 @@ export function AuctionTable({
             {!scoring && !over && (
               <>
                 <div className="ca-caption">
-                  <span>
-                    {draw
-                      ? "Keep " +
-                        keep.length +
-                        " · Draw " +
-                        Math.max(0, 5 - keep.length)
-                      : "Your hand"}
-                  </span>
-                  <button onClick={() => setRules(true)}>
-                    {trump
-                      ? "5" +
-                        symbol[trump] +
-                        "  ›  J" +
-                        symbol[trump] +
-                        "  ›  A♥"
-                      : "Card order"}{" "}
-                    ⓘ
-                  </button>
+                  <span>{draw ? keep.length + " to keep" : "Your hand"}</span>
+                  {last && (
+                    <button onClick={() => setPrevious(last)}>
+                      Last trick
+                    </button>
+                  )}
+                  <button onClick={() => setRules(true)}>Rules</button>
                 </div>
                 <div
                   className={
@@ -508,9 +612,8 @@ export function AuctionTable({
                       <button
                         key={id(c)}
                         aria-label={
-                          rank(c) +
-                          " of " +
-                          suitName[c.suit] +
+                          cardName(c) +
+                          (draw ? (chosen ? ", keep" : ", discard") : "") +
                           (isTrump(c) ? ", trump" : "") +
                           (i >= 5 ? ", kitty" : "")
                         }
@@ -521,7 +624,13 @@ export function AuctionTable({
                       >
                         <Face card={c} />
                         {i >= 5 && <em>+</em>}
-                        {chosen && <i>✓</i>}
+                        {draw ? (
+                          <span className="keep-label">
+                            {chosen ? "✓ Keep" : "Out"}
+                          </span>
+                        ) : (
+                          chosen && <i>✓</i>
+                        )}
                         {isTrump(c) && <span className="ca-gold" />}
                       </button>
                     );
@@ -562,6 +671,7 @@ export function AuctionTable({
             ) : draw && !s.myKeep ? (
               <button
                 className="ca-submit"
+                aria-live="polite"
                 disabled={locked || keep.length < min || keep.length > 5}
                 onClick={() =>
                   send(() =>
@@ -577,7 +687,11 @@ export function AuctionTable({
                   ? "Deselect " + (keep.length - 5) + " to continue"
                   : keep.length < min
                     ? "Keep at least " + min
-                    : "Keep " + keep.length + " · Draw " + (5 - keep.length)}
+                    : "Keep " +
+                      keep.length +
+                      (keep.length === 5
+                        ? " cards"
+                        : " and draw " + (5 - keep.length))}
               </button>
             ) : mine && auction ? (
               <button
@@ -615,37 +729,81 @@ export function AuctionTable({
                   )
                 }
               >
-                {selected ? "Play " + id(selected) : "Select a card"}
+                {selected
+                  ? "Play " + cardName(selected)
+                  : "Choose a card above"}
               </button>
             ) : (
               <div className="ca-rest">
-                {last ? (
-                  <button onClick={() => setMenu(true)}>
-                    Last trick · {name(last.winningSeat)} won ›
-                  </button>
+                {trump ? (
+                  <span>
+                    Top trumps · 5{symbol[trump]} › J{symbol[trump]} › A♥
+                  </span>
                 ) : (
-                  <button onClick={() => setRules(true)}>
-                    How to play Auction 45s
-                  </button>
+                  <span>Highest bidder chooses trump</span>
                 )}
               </div>
             )}
           </div>
         </div>
       </div>
+      <Dialog
+        open={!!previous}
+        onClose={() => setPrevious(undefined)}
+        titleId="last-trick-title"
+      >
+        {previous && (
+          <section className="ca-sheet ca-replay">
+            <header>
+              <h2 id="last-trick-title">Last trick</h2>
+              <button onClick={() => setPrevious(undefined)}>Close</button>
+            </header>
+            <p>
+              Hand {previous.roundNumber + 1} · Trick {previous.trickNumber + 1}
+            </p>
+            <p>
+              <strong>{name(previous.winningSeat)} won 5 points.</strong>
+            </p>
+            <ol>
+              {previous.cards.map(({ seatIndex, card }, index) => (
+                <li
+                  key={seatIndex}
+                  className={
+                    previous.winningSeat === seatIndex ? "replay-winner" : ""
+                  }
+                >
+                  <b>
+                    {name(seatIndex)} {index === 0 ? " (led)" : ""}
+                  </b>
+                  <span>{cardName(card)}</span>
+                </li>
+              ))}
+            </ol>
+            <button onClick={() => setPrevious(undefined)}>
+              Back to table
+            </button>
+          </section>
+        )}
+      </Dialog>
       <Dialog open={menu} onClose={() => setMenu(false)} titleId="ca-menu">
         <section className="ca-sheet">
           <header>
             <h2 id="ca-menu">Auction 45s</h2>
             <button onClick={() => setMenu(false)}>Close</button>
           </header>
+          <ReadingSize />
+          <p>
+            Hand {roundNumber + 1} · Dealer — {name(s.dealerSeat ?? 0)}
+          </p>
           {last && (
-            <>
-              <p>
-                Hand {last.roundNumber + 1} · {name(last.winningSeat)} won
-              </p>
-              {trick(last.cards, last.winningSeat)}
-            </>
+            <button
+              onClick={() => {
+                setMenu(false);
+                setPrevious(last);
+              }}
+            >
+              Review last trick
+            </button>
           )}
           {[us, them].map((i) => (
             <p key={i}>

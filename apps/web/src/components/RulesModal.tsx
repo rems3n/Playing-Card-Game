@@ -158,7 +158,8 @@ const CLASSIC_RULES = {
 
 const FORTY_FIVES_RULES = {
   title: "Auction 45s",
-  overview: "Play five tricks each hand. Take enough points to meet your bid.",
+  overview:
+    "A trick is one card from each player. A hand lasts five tricks. Your bid is how many points you think your side can win in that hand.",
   players: "2 players or two alternating teams of 2 or 3",
   deck: "52 cards",
   goal: "First side to 120 points",
@@ -167,22 +168,22 @@ const FORTY_FIVES_RULES = {
       heading: "Auction & kitty",
       items: [
         "Each player gets five cards. Starting left of the dealer, bid once or pass. Raise to 15, 20, 25 or 30. If everyone passes to the dealer, the dealer takes 15.",
-        "The high bidder calls trump, then picks up the three-card kitty. Only the bidder sees it.",
+        "The highest bidder picks trump, the suit that beats the others. They then take the kitty, three extra cards only they can see.",
       ],
     },
     {
       heading: "Discard & draw",
       items: [
-        "Tap the cards to keep. Keep one to five cards, or at least two at a six-seat table. The rest are discarded.",
-        "Once everyone confirms, each player draws back to five, starting left of the dealer. The bidder leads.",
+        "Checked cards stay in your hand. Tap a card to change it. Keep one to five cards, or at least two with six players. The rest are discarded.",
+        "Once everyone confirms, you draw back to five cards. The bidder plays first.",
       ],
     },
     {
       heading: "Play a trick",
       items: [
-        "The ace of hearts always belongs to trump. Follow a plain suit or play trump. If void, play any card.",
+        "The ace of hearts always counts as trump. If someone leads a different suit, match that suit or play trump. If you have none of the suit led, play any card.",
         "On a trump lead, follow trump if possible. You can play off suit if all your trumps are among the top three and higher than the lead.",
-        "Highest trump wins, otherwise highest card of the led suit. The winner leads next.",
+        "The highest trump wins. If no one plays trump, the highest card of the first suit wins. The winner starts the next trick.",
       ],
     },
     {
@@ -195,7 +196,8 @@ const FORTY_FIVES_RULES = {
     {
       heading: "Scoring",
       items: [
-        "Each trick earns 5. The highest trump played earns another 5. Miss the bid and your side loses the bid amount instead of scoring.",
+        "Each trick earns 5 points. Playing the highest trump of the hand earns 5 more.",
+        "If you bid 20 and win 25, add 25 to your score. If you bid 20 and win only 15, subtract 20 from your score.",
         "The first side to 120 wins. If both reach 120 on the same hand, the bidding side wins.",
       ],
     },

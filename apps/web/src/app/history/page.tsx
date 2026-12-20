@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ReadingSize } from "@/components/ReadingSize";
 import { apiFetch } from "@/lib/game-session";
 import { useConnection } from "@/components/ConnectionProvider";
 interface Result {
@@ -50,11 +51,14 @@ export default function HistoryPage() {
   }, [page, retry, connected]);
   return (
     <div className="history-page">
-      <p className="eyebrow">GAME HISTORY</p>
+      <div className="room-tools">
+        <Link href="/">← Play</Link>
+        <ReadingSize />
+      </div>
       <h1>Your games</h1>
       <p className="history-description">
-        Completed games and the final scores. Guest history belongs to this
-        browser’s player session.
+        Tap a game to see everyone’s score. Guest games are saved for this
+        browser.
       </p>
       {error && (
         <div className="notice error" role="alert">
@@ -131,23 +135,25 @@ export default function HistoryPage() {
           })}
         </div>
       )}
-      <div className="history-pagination">
-        <button
-          className="button secondary"
-          disabled={!page || loading}
-          onClick={() => setPage((p) => p - 1)}
-        >
-          Previous
-        </button>
-        <span>Page {page + 1}</span>
-        <button
-          className="button secondary"
-          disabled={games.length < 20 || loading}
-          onClick={() => setPage((p) => p + 1)}
-        >
-          Next
-        </button>
-      </div>
+      {(games.length >= 20 || page > 0) && (
+        <div className="history-pagination">
+          <button
+            className="button secondary"
+            disabled={!page || loading}
+            onClick={() => setPage((p) => p - 1)}
+          >
+            Previous
+          </button>
+          <span>Page {page + 1}</span>
+          <button
+            className="button secondary"
+            disabled={games.length < 20 || loading}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
     </div>
   );
 }

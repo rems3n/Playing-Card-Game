@@ -20,6 +20,10 @@ const transport = vi.hoisted(() => {
   const handlers = new Map<string, Set<(value: any) => void>>();
   return {
     handlers,
+    connected: true,
+    timeout() {
+      return this;
+    },
     emit: vi.fn(),
     on: (event: string, callback: (value: any) => void) => {
       if (!handlers.has(event)) handlers.set(event, new Set());
@@ -170,7 +174,11 @@ describe("Hearts passing", () => {
   function hearts(): VisibleGameState {
     const state = initial();
     state.gameType = GameType.Hearts;
-    state.config = { gameType: GameType.Hearts, maxPlayers: 4, targetScore: 100 };
+    state.config = {
+      gameType: GameType.Hearts,
+      maxPlayers: 4,
+      targetScore: 100,
+    };
     state.phase = GamePhase.Passing;
     state.passDirection = "left" as VisibleGameState["passDirection"];
     state.trumpSuit = undefined;
@@ -198,7 +206,9 @@ describe("Hearts passing", () => {
     fireEvent.click(screen.getByRole("button", { name: "A of hearts" }));
     // A fourth pick is refused; the choice must be changed, not extended.
     fireEvent.click(screen.getByRole("button", { name: "10 of diamonds" }));
-    expect(screen.getByText(/3 of 3 chosen/).textContent).not.toContain("10 of diamonds");
+    expect(screen.getByText(/3 of 3 chosen/).textContent).not.toContain(
+      "10 of diamonds",
+    );
     // Tapping a chosen card un-chooses it.
     fireEvent.click(screen.getByRole("button", { name: "A of hearts" }));
     expect(screen.getByText(/2 of 3 chosen/)).toBeTruthy();
@@ -223,8 +233,14 @@ describe("Hearts passing", () => {
     render(<GameBoard />);
     expect(screen.getByText("Waiting for the others to pass")).toBeTruthy();
     expect(screen.getByText(/Your pass is in/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pass these 3 cards" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: /of (clubs|spades|hearts|diamonds)$/ })).toHaveLength(4);
+    expect(
+      screen.queryByRole("button", { name: "Pass these 3 cards" }),
+    ).toBeNull();
+    expect(
+      screen.getAllByRole("button", {
+        name: /of (clubs|spades|hearts|diamonds)$/,
+      }),
+    ).toHaveLength(4);
   });
 
   it("names the game and shows whether hearts are broken", () => {
@@ -234,7 +250,9 @@ describe("Hearts passing", () => {
     state.legalMoves = [state.myHand[0]];
     useGameStore.getState().setGameState(state);
     render(<GameBoard />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hearts");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Hearts",
+    );
     expect(screen.getByText(/Hearts not yet broken/)).toBeTruthy();
   });
 });
@@ -246,7 +264,9 @@ describe("trump and next-hand controls", () => {
     useGameStore.getState().setGameState(state);
     render(<GameBoard />);
     const trump = screen.getByRole("region", { name: "Trump for this hand" });
-    expect(within(trump).getByRole("img", { name: "Trump card: Q of spades" })).toBeTruthy();
+    expect(
+      within(trump).getByRole("img", { name: "Trump card: Q of spades" }),
+    ).toBeTruthy();
     expect(trump.textContent).toContain("No player can hold it");
     expect(screen.queryByRole("button", { name: "Q of spades" })).toBeNull();
   });
@@ -287,33 +307,57 @@ describe("trump and next-hand controls", () => {
     state.autoDeal = false;
     useGameStore.getState().setGameState(state);
     render(<GameBoard />);
-    expect(screen.getByRole("region", { name: "Hand results" }).textContent).toContain("You earn the most points");
+    expect(
+      screen.getByRole("region", { name: "Hand results" }).textContent,
+    ).toContain("You earn the most points");
     expect(screen.queryByRole("button", { name: "Play card" })).toBeNull();
     expect(transport.emit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Deal next hand" }));
     fireEvent.click(screen.getByRole("button", { name: "Dealing…" }));
-    expect(transport.emit).toHaveBeenCalledExactlyOnceWith("game:deal_next", { gameId: "test-game", roundNumber: 0 });
+    expect(transport.emit).toHaveBeenCalledExactlyOnceWith("game:deal_next", {
+      gameId: "test-game",
+      roundNumber: 0,
+    });
   });
   it("can toggle auto-deal on and off during play", () => {
     render(<GameBoard />);
-    fireEvent.click(screen.getByRole("checkbox", { name: /Automatically deal/ }));
-    expect(transport.emit).toHaveBeenLastCalledWith("game:set_auto_deal", { gameId: "test-game", enabled: true });
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Automatically deal/ }),
+    );
+    expect(transport.emit).toHaveBeenLastCalledWith("game:set_auto_deal", {
+      gameId: "test-game",
+      enabled: true,
+    });
     receive({ ...initial(), autoDeal: true });
-    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
+      true,
+    );
     fireEvent.click(screen.getByRole("checkbox"));
-    expect(transport.emit).toHaveBeenLastCalledWith("game:set_auto_deal", { gameId: "test-game", enabled: false });
+    expect(transport.emit).toHaveBeenLastCalledWith("game:set_auto_deal", {
+      gameId: "test-game",
+      enabled: false,
+    });
   });
 });
 
 describe("compact table menu", () => {
   it("opens scores and auto-deal settings and returns to the game", () => {
     render(<GameBoard />);
-    fireEvent.click(screen.getByRole("button", { name: "Table menu: scores and settings" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Table menu: scores and settings" }),
+    );
     const dialog = screen.getByRole("dialog", { name: /^Table$/ });
-    expect(within(dialog).getByRole("heading", { name: "Scoreboard" })).toBeTruthy();
+    expect(
+      within(dialog).getByRole("heading", { name: "Scoreboard" }),
+    ).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("checkbox"));
-    expect(transport.emit).toHaveBeenLastCalledWith("game:set_auto_deal", { gameId: "test-game", enabled: true });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Back to game" }));
+    expect(transport.emit).toHaveBeenLastCalledWith("game:set_auto_deal", {
+      gameId: "test-game",
+      enabled: true,
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Back to game" }),
+    );
     expect(screen.queryByRole("dialog", { name: /^Table$/ })).toBeNull();
   });
   it("offers the call from the table itself, not only from the menu", async () => {
@@ -354,5 +398,91 @@ describe("compact table menu", () => {
     expect(within(menu).getByRole("button", { name: /^Call$/ })).toBeTruthy();
     expect(screen.getByLabelText("Table call")).toBeTruthy();
     mediaEnabled.value = false;
+  });
+});
+
+describe("Auction 45s on a phone", () => {
+  function showTable(changes: Partial<VisibleGameState> = {}) {
+    useGameStore.getState().setGameState({
+      ...initial(),
+      gameType: GameType.FortyFives,
+      config: {
+        gameType: GameType.FortyFives,
+        maxPlayers: 4,
+        targetScore: 120,
+      },
+      ...changes,
+    });
+    const view = render(<GameBoard />);
+    transport.emit.mockClear();
+    return view;
+  }
+
+  it("names the only legal card and waits for a separate confirmation", () => {
+    showTable({ myHand: [card, { rank: 9, suit: Suit.Clubs }] });
+    expect(
+      screen.getByText("Only the Ace of Spades can be played."),
+    ).toBeTruthy();
+    const other = screen.getByRole("button", { name: "9 of Clubs" });
+    expect((other as HTMLButtonElement).disabled).toBe(true);
+    const ace = screen.getByRole("button", { name: "Ace of Spades, trump" });
+    fireEvent.click(ace);
+    fireEvent.click(ace);
+    expect(screen.queryByText("Play Ace of Spades")).toBeNull();
+    fireEvent.click(ace);
+    expect(transport.emit).not.toHaveBeenCalled();
+    const play = screen.getByRole("button", { name: "Play Ace of Spades" });
+    fireEvent.click(play);
+    fireEvent.click(play);
+    expect(transport.emit).toHaveBeenCalledExactlyOnceWith("game:play_card", {
+      gameId: "test-game",
+      card,
+    });
+  });
+
+  it("marks kept cards and prevents submitting an empty draw", () => {
+    const other = { rank: 9, suit: Suit.Clubs };
+    showTable({
+      phase: GamePhase.Drawing,
+      myHand: [
+        card,
+        other,
+        ...[2, 3, 4].map((rank) => ({ rank, suit: Suit.Diamonds })),
+      ],
+      legalMoves: [],
+      currentTrick: [],
+      minKeep: 1,
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ace of Spades, keep, trump" }),
+    );
+    const submit = screen.getByRole("button", { name: "Keep at least 1" });
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(
+      screen.getByRole("button", { name: "9 of Clubs, discard" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Keep 1 and draw 4" }));
+    expect(transport.emit).toHaveBeenCalledExactlyOnceWith("game:keep", {
+      gameId: "test-game",
+      roundNumber: 0,
+      cards: [other],
+    });
+  });
+
+  it("saves larger text on this device without sending a table action", () => {
+    const view = showTable();
+    fireEvent.click(screen.getByRole("button", { name: "Table menu" }));
+    const size = screen.getByRole("button", { name: "Larger text" });
+    fireEvent.click(size);
+    expect(size.getAttribute("aria-pressed")).toBe("true");
+    expect(transport.emit).not.toHaveBeenCalled();
+    view.unmount();
+    delete document.documentElement.dataset.reading;
+    showTable();
+    expect(document.documentElement.dataset.reading).toBe("large");
+    fireEvent.click(screen.getByRole("button", { name: "Table menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Larger text" }));
+    expect(document.documentElement.dataset.reading).toBe("normal");
+    localStorage.removeItem("cardarena-large-text");
   });
 });
