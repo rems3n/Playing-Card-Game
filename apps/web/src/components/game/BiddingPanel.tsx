@@ -99,9 +99,11 @@ export function BiddingPanel({
       .reduce((s, b) => s + b, 0);
     const restrictedBid = isDealer ? handSize - currentTotal : -1;
 
-    const legalBids = Array.from({ length: handSize + 1 }, (_, i) => i).filter(
-      (bid) => bid !== restrictedBid,
-    );
+    const legalBids =
+      gameState.legalBids ??
+      Array.from({ length: handSize + 1 }, (_, i) => i).filter(
+        (bid) => bid !== restrictedBid,
+      );
     // No bid is preselected: the player must choose a number before submitting.
     const validBid =
       selectedBid !== null && legalBids.includes(selectedBid)
@@ -117,9 +119,7 @@ export function BiddingPanel({
               if (!pending && validBid !== null) onBid(validBid);
             }}
           >
-            <p id="bid-help">
-              Choose how many tricks you expect to win, then submit your bid.
-            </p>
+            <p id="bid-help">How many tricks will you take?</p>
             <div className="bid-options" role="group" aria-label="Bid options">
               {Array.from({ length: handSize + 1 }, (_, bid) => (
                 <button
@@ -127,7 +127,7 @@ export function BiddingPanel({
                   key={bid}
                   aria-label={`Select bid ${bid}`}
                   aria-pressed={bid === validBid}
-                  disabled={pending || bid === restrictedBid}
+                  disabled={pending || !legalBids.includes(bid)}
                   title={
                     bid === restrictedBid
                       ? "The dealer cannot make total bids equal the number of tricks."
@@ -141,8 +141,7 @@ export function BiddingPanel({
             </div>
             {isDealer && restrictedBid >= 0 && restrictedBid <= handSize && (
               <p className="bid-restriction">
-                As dealer, you cannot bid {restrictedBid}: total bids cannot
-                equal {handSize}.
+                You can’t bid {restrictedBid}. Bids can’t total {handSize}.
               </p>
             )}
             <button
@@ -260,7 +259,11 @@ export function BiddingPanel({
           <button
             className="button primary full"
             type="submit"
-            disabled={pending || selectedBid === null || !legalBids.includes(selectedBid)}
+            disabled={
+              pending ||
+              selectedBid === null ||
+              !legalBids.includes(selectedBid)
+            }
             aria-describedby="bid-help"
           >
             {pending

@@ -51,6 +51,13 @@ export default function Home() {
   const [error, setError] = useState("");
   const [resume, setResume] = useState<string | null>(null);
   useEffect(() => {
+    if (
+      new URLSearchParams(window.location.search).get("game") ===
+      GameType.SevenSix
+    )
+      setGame(GameType.SevenSix);
+  }, []);
+  useEffect(() => {
     const saved = localStorage.getItem("cardarena-name");
     setName(saved === "Guest" ? "" : (saved ?? ""));
     setResume(
@@ -172,6 +179,8 @@ export default function Home() {
             <span>Use your invitation code</span>
           ) : game === GameType.FortyFives ? (
             <span>Kitty & draw · First to 120</span>
+          ) : game === GameType.SevenSix ? (
+            <span>7 cards down to 1 and back · 13 hands</span>
           ) : (
             <span>Play with friends or practice with bots</span>
           )}

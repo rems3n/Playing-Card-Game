@@ -159,6 +159,10 @@ function GameHistory() {
             const best = ["hearts", "rummy"].includes(game.gameType)
               ? Math.min(...game.finalScores)
               : Math.max(...game.finalScores);
+            const tied =
+              game.gameType === "seven-six" &&
+              game.myScore === best &&
+              game.finalScores.filter((score) => score === best).length > 1;
             const won =
               game.gameType === "forty-fives" && game.winnerSeat != null
                 ? game.winnerSeat >= 0 &&
@@ -185,7 +189,8 @@ function GameHistory() {
                     </small>
                   </span>
                   <span className={won ? "won-badge" : "score-badge"}>
-                    {won ? "Won" : "Finished"} · {game.myScore} points
+                    {tied ? "Tied" : won ? "Won" : "Finished"} · {game.myScore}{" "}
+                    points
                   </span>
                   <span aria-hidden>⌄</span>
                 </summary>

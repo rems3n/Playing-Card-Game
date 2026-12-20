@@ -1,0 +1,359 @@
+/* Seven-Six shares the felt, portrait cards and touch controls with Auction 45s. */
+.seven .ca-table > header > .ca-score {
+  gap: 4px;
+  padding: 0;
+  color: var(--honey);
+  font-size: var(--reading);
+}
+.seven .ca-info {
+  flex-wrap: nowrap;
+  padding-inline: 0;
+}
+.seven .ca-info strong {
+  gap: 3px;
+}
+.seven .ca-info .ca-pip {
+  width: 1.18em;
+  height: 1.18em;
+}
+.seven .ca-trick[data-seats="7"] {
+  --card: min(19cqw, var(--fit), 105px);
+}
+.seven [data-seats="7"] [data-seat^="north"] {
+  width: 25%;
+}
+.seven [data-seat="north-1"] {
+  left: 12.5%;
+}
+.seven [data-seat="north-2"] {
+  left: 37.5%;
+}
+.seven [data-seat="north-3"] {
+  left: 62.5%;
+}
+.seven [data-seat="north-4"] {
+  left: 87.5%;
+}
+.seven .ca-seat-tally {
+  font-size: clamp(13px, 16cqw, var(--secondary));
+}
+.seven .ca-name {
+  font-size: clamp(14px, 18cqw, var(--label));
+}
+.seven .ca-dock {
+  padding-top: 6px;
+}
+.seven .ca-hand {
+  --gap: clamp(3px, 1vw, 8px);
+  margin: 8px auto;
+}
+.seven .ca-hand button {
+  width: min(
+    calc((100% + var(--gap)) / var(--cards) - var(--gap)),
+    13dvh,
+    96px
+  );
+}
+.ss-key {
+  display: flex;
+  justify-content: space-between;
+  color: #c6dfd7;
+  font-size: var(--secondary);
+  padding-bottom: 2px;
+}
+.seven .ca-last {
+  min-height: 44px;
+}
+.ss-auction {
+  display: grid;
+  gap: clamp(12px, 3dvh, 32px);
+  width: min(100%, 490px);
+  min-width: 0;
+}
+.ss-bids {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  font-size: var(--reading);
+}
+.ss-bids > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: space-between;
+  background: #002b2666;
+  padding: 5px 10px;
+  border-radius: 9px;
+}
+.ss-bids span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ss-bids [data-current="true"] {
+  color: var(--honey);
+  box-shadow: inset 0 0 0 1px;
+}
+.ss-bids b {
+  font-variant-numeric: tabular-nums;
+}
+.seven .bidding-panel {
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  max-width: none;
+}
+.seven .bidding-panel h2 {
+  display: none;
+}
+.seven .bidding-panel :is(p, #bid-help) {
+  display: block;
+  font-size: var(--action);
+  margin: 0;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--paper);
+}
+.seven .bidding-panel .bid-options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.seven .bid-options button {
+  font-size: 21px;
+  font-weight: 700;
+  min-height: clamp(44px, 7dvh, 64px);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 2px 0 #d1cab8;
+}
+.seven .bid-options button[aria-pressed="true"] {
+  background: var(--honey);
+  box-shadow: 0 0 0 2px white;
+  transform: translateY(-2px);
+}
+.seven .bid-options button:disabled {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+.seven .bidding-panel .bid-restriction {
+  color: var(--honey);
+  font-size: var(--secondary);
+  margin: 0 0 8px;
+}
+.seven .bidding-panel button[type="submit"] {
+  margin: 0;
+  min-height: 48px;
+  font-size: var(--reading);
+  color: var(--ink);
+  background: var(--honey);
+  border: 0;
+  border-radius: 12px;
+}
+.seven .bidding-panel button[type="submit"]:disabled {
+  background: #ffffff1f;
+  color: white;
+  opacity: 1;
+}
+.ss-scores {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--reading);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ss-scores :is(th, td) {
+  text-align: right;
+  padding: clamp(5px, 1.1dvh, 12px) 4px;
+  border-bottom: 1px solid #a9c6bc55;
+}
+.ss-scores th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.ss-scores thead th {
+  font-size: var(--secondary);
+  font-weight: 500;
+}
+.ss-scores [data-me="true"] {
+  background: #8baea730;
+  font-weight: bold;
+}
+.ss-result {
+  width: min(100%, 510px);
+  min-width: 0;
+}
+.ss-result h1 {
+  font-family: Georgia, serif;
+  color: var(--honey);
+  overflow-wrap: anywhere;
+}
+.ss-result p {
+  margin: 6px 0 10px;
+  font-size: var(--reading);
+}
+.ss-result label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.ss-result input {
+  width: 22px;
+  height: 22px;
+}
+.ss-review > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px;
+}
+.ss-review > div > span {
+  width: 38px;
+  flex: none;
+}
+.ss-review b {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.ss-review strong {
+  background: var(--honey);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.ss-call .media-panel:not(.open) {
+  display: none;
+}
+.ss-call .media-panel.open {
+  position: fixed;
+  z-index: 10;
+  inset: 70px 8px auto;
+  margin: auto;
+  width: min(94%, 460px);
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  color: var(--ink);
+}
+.friend-game {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.friend-game select {
+  min-height: 44px;
+  border: 1px solid #aac5b6;
+  background: #fff;
+  border-radius: 10px;
+  padding: 0 10px;
+}
+@media (max-width: 345px) {
+  .seven .ca-hand {
+    --gap: 1.5px;
+  }
+  .seven .ca-info {
+    font-size: 14px;
+  }
+  .seven .ca-table > header > button {
+    font-size: 15px;
+  }
+}
+@media (max-height: 630px) {
+  .seven .ca-body {
+    gap: 4px;
+  }
+  .ss-bids > div {
+    padding-block: 3px;
+  }
+  .ss-auction {
+    gap: 10px;
+  }
+  .seven .bidding-panel .bid-options {
+    margin: 8px 0;
+    gap: 6px;
+  }
+  .ss-scores :is(th, td) {
+    padding-block: 4px;
+  }
+}
+@media (max-height: 510px) and (min-width: 560px) {
+  .seven .ca-hand button {
+    width: min(calc((100% + var(--gap)) / var(--cards) - var(--gap)), 17dvh);
+  }
+  .ss-auction {
+    gap: 6px;
+  }
+  .ss-bids {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    font-size: 14px;
+  }
+  .ss-bids > div {
+    padding: 2px 4px;
+  }
+  .ss-result h1 {
+    font-size: 18px;
+  }
+  .ss-result p {
+    margin: 2px;
+  }
+  .ss-result .ss-scores :is(td, th) {
+    padding-block: 1px;
+    font-size: 14px;
+  }
+  .ss-result label {
+    display: inline-flex;
+    font-size: 14px;
+  }
+}
+
+.ss-bids small {
+  font-size: 0.85em;
+}
+.ss-result .ss-scores th:first-child {
+  max-width: 26vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-height: 550px) and (max-width: 559px) {
+  .seven .ss-bids {
+    font-size: 16px;
+    gap: 3px;
+  }
+  .seven .ss-auction {
+    gap: 6px;
+  }
+  .seven .bidding-panel :is(#bid-help, .bid-restriction) {
+    font-size: 16px;
+  }
+  .seven .ca-center:has(.ca-trick) {
+    min-height: 195px;
+  }
+  .seven .ca-trick {
+    --label: 16px;
+    --secondary: 15px;
+  }
+  .seven .ss-key {
+    font-size: 14px;
+  }
+}
+@media (max-width: 420px) {
+  .seven .ss-result .ss-scores {
+    font-size: clamp(16px, 4.7vw, var(--reading));
+  }
+  .seven .ss-result .ss-scores thead th {
+    font-size: clamp(14px, 4vw, var(--secondary));
+  }
+}
+@media (max-height: 510px) and (min-width: 560px) {
+  .seven .ss-bids small {
+    display: none;
+  }
+}

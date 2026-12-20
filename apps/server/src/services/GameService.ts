@@ -1053,7 +1053,7 @@ export class GameService {
           gameId,
           room,
           currentSeat,
-          room.gameType === GameType.FortyFives
+          room.gameType === GameType.FortyFives || room.gameType === GameType.SevenSix
             ? 650 + Math.random() * 250
             : 1500 + Math.random() * 1000,
         ))

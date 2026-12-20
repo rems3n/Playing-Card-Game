@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./auction.css";
+import "./seven-six.css";
 import "./readability.css";
 import "./players.css";
 import { AuthProvider } from "@/components/AuthProvider";

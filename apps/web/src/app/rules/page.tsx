@@ -26,7 +26,7 @@ const GAMES = [
     color: "var(--accent-gold)",
     icon: "7",
     summary:
-      "A trick-taking bidding game where hand sizes shrink then grow. Bid exactly how many tricks you'll take — hit your bid to score bid + 10, miss and you get zero. Trump is revealed each round by flipping a card.",
+      "Play 13 hands, from seven cards down to one and back to seven. Match your bid to earn 10 plus your bid, or score zero. A card turned face up sets trump for each hand.",
   },
   {
     type: "hearts" as const,

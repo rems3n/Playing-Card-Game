@@ -1,3 +1,4 @@
+import { stateWhere } from "./tableHarness.js";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { Server } from "socket.io";
@@ -158,7 +159,10 @@ describe("real authenticated Socket.IO gameplay", () => {
               const action = `deal:${state.roundNumber}`;
               if (state.mySeat === 0 && !actions.has(action)) {
                 actions.add(action);
-                socket.emit("game:deal_next", { gameId, roundNumber: state.roundNumber });
+                socket.emit("game:deal_next", {
+                  gameId,
+                  roundNumber: state.roundNumber,
+                });
               }
               return;
             }
@@ -217,6 +221,45 @@ describe("real authenticated Socket.IO gameplay", () => {
             .getEvents()
             .filter((e) => e.type === "trick_completed").length,
         );
+        if (type === GameType.SevenSix) {
+          expect(new Set(reviews.map((s) => s.lastTrick!.sequence)).size).toBe(
+            55,
+          );
+          // The first vote must wait for the other human. Bots never vote.
+          next = event(host, "game:state");
+          host.emit("game:rematch", { gameId, ready: true });
+          const waiting = await next;
+          expect(waiting.rematchSeats).toEqual([0]);
+          expect(waiting.nextGameId).toBeFalsy();
+          next = event(host, "game:state");
+          host.emit("game:rematch", { gameId, ready: false });
+          expect((await next).rematchSeats).toEqual([]);
+          next = event(host, "game:state");
+          rejoined.emit("game:rematch", { gameId, ready: true });
+          expect((await next).rematchSeats).toEqual([1]);
+          const both = Promise.all(
+            [host, rejoined].map((socket) =>
+              stateWhere(socket, (s) => !!s.nextGameId),
+            ),
+          );
+          host.emit("game:rematch", { gameId, ready: true });
+          const [a, b] = await both;
+          expect(a.nextGameId).toBeTruthy();
+          expect(a.nextGameId).toBe(b.nextGameId);
+          expect(a.nextGameId).not.toBe(gameId);
+          const fresh = (await service.getRoom(
+            a.nextGameId!,
+          ))!.engine.getState();
+          expect(fresh.gameType).toBe(GameType.SevenSix);
+          expect(fresh.roundNumber).toBe(0);
+          expect(fresh.scores).toEqual([0, 0, 0, 0]);
+          expect(fresh.players.map((p) => p.isAI)).toEqual([
+            false,
+            false,
+            true,
+            true,
+          ]);
+        }
       } finally {
         for (const socket of sockets) socket.disconnect();
         await new Promise<void>((resolve) => io.close(() => resolve()));

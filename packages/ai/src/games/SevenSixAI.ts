@@ -87,50 +87,23 @@ export function sevenSixPlayCard(
     return candidates.reduce((low, c) => (c.rank < low.rank ? c : low));
   }
 
-  // Following
+  // A led-suit ace cannot beat even a low trump. Rank the actual trick
+  // before choosing whether to take it or safely shed a dangerous card.
   const leadSuit = trick[0].card.suit;
-  const following = moves.filter((c) => c.suit === leadSuit);
-  const trumpMoves = moves.filter((c) => c.suit === trumpSuit);
-
+  const strength = (c: Card) =>
+    c.suit === trumpSuit ? 14 + c.rank : c.suit === leadSuit ? c.rank : 0;
+  const highest = Math.max(...trick.map(t => strength(t.card)));
+  const cost = (c: Card) => c.rank + (c.suit === trumpSuit ? 14 : 0);
+  const lowest = (choices: Card[]) =>
+    choices.reduce((low, c) => cost(c) < cost(low) ? c : low);
   if (needMore) {
-    // Try to win
-    if (following.length > 0) {
-      const highestPlayed = trick
-        .filter((t) => t.card.suit === leadSuit)
-        .reduce((h, t) => (t.card.rank > h ? t.card.rank : h), 0);
-      const canWin = following.filter((c) => c.rank > highestPlayed);
-      if (canWin.length > 0) {
-        return canWin.reduce((low, c) => (c.rank < low.rank ? c : low)); // Win cheaply
-      }
-    }
-    // Trump if we can and no one else has trumped higher
-    if (following.length === 0 || trumpMoves.length > 0) {
-      const trumpPlayed = trick.filter((t) => t.card.suit === trumpSuit);
-      const highestTrump = trumpPlayed.length > 0
-        ? trumpPlayed.reduce((h, t) => (t.card.rank > h ? t.card.rank : h), 0)
-        : 0;
-      const winningTrumps = trumpMoves.filter((c) => c.rank > highestTrump);
-      if (winningTrumps.length > 0) {
-        return winningTrumps.reduce((low, c) => (c.rank < low.rank ? c : low));
-      }
-    }
+    const winning = moves.filter(c => strength(c) > highest);
+    if (winning.length) return lowest(winning);
   }
-
   if (atBid) {
-    // Try to lose — play lowest cards
-    if (following.length > 0) {
-      return following.reduce((low, c) => (c.rank < low.rank ? c : low));
-    }
-    // Play lowest non-trump to avoid winning
-    const nonTrump = moves.filter((c) => c.suit !== trumpSuit);
-    if (nonTrump.length > 0) {
-      return nonTrump.reduce((low, c) => (c.rank < low.rank ? c : low));
-    }
+    const losing = moves.filter(c => strength(c) < highest);
+    if (losing.length)
+      return losing.reduce((high, c) => cost(c) > cost(high) ? c : high);
   }
-
-  // Default: play lowest available
-  if (following.length > 0) {
-    return following.reduce((low, c) => (c.rank < low.rank ? c : low));
-  }
-  return moves.reduce((low, c) => (c.rank < low.rank ? c : low));
+  return lowest(moves);
 }

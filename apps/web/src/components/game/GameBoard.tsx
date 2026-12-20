@@ -12,6 +12,7 @@ import {
 import { useSocket } from "@/hooks/useSocket";
 import { useGameStore } from "@card-game/shared-store";
 import { useConnection } from "../ConnectionProvider";
+import { SevenSixTable } from "./SevenSixTable";
 import { AuctionTable } from "./AuctionTable";
 import { BiddingPanel } from "./BiddingPanel";
 import { RulesModal } from "../RulesModal";
@@ -223,36 +224,23 @@ function FamilyTable() {
         </Link>
       </div>
     );
-  if (
-    state.gameType === GameType.FortyFives &&
-    state.config.targetScore === 120
-  )
-    return (
-      <AuctionTable
-        key={state.gameId}
-        state={state}
-        saved={saveStatus}
-        call={
-          mediaConfig?.enabled ? (
-            <MediaPanel
-              media={media}
-              currentPlayerSeat={state.currentPlayerSeat}
-              open={callOpen}
-              onOpenChange={setCallOpen}
-            />
-          ) : null
-        }
-      />
-    );
+  const call = mediaConfig?.enabled ? (
+    <MediaPanel media={media} currentPlayerSeat={state.currentPlayerSeat}
+      open={callOpen} onOpenChange={setCallOpen} />
+  ) : null;
+  if (state.gameType === GameType.SevenSix)
+    return <SevenSixTable key={state.gameId} state={state} saved={saveStatus}
+      call={call} callOpen={callOpen} toggleCall={() => setCallOpen(!callOpen)} />;
+  if (state.gameType === GameType.FortyFives && state.config.targetScore === 120)
+    return <AuctionTable key={state.gameId} state={state} saved={saveStatus} call={call} />;
   const reviewing = state.phase === GamePhase.TrickResolution;
   const roundOver = state.phase === GamePhase.RoundScoring;
-  const familyGame = [GameType.SevenSix, GameType.FortyFives].includes(state.gameType);
+  const familyGame = state.gameType === GameType.FortyFives;
   // 45s only: who won the auction, once it has closed.
   const declarer =
     (state.declarerSeat ?? -1) >= 0
       ? state.players[state.declarerSeat!]
       : undefined;
-  const trumpCard = state.gameType === GameType.SevenSix ? state.trumpCard : undefined;
   const completed = reviewing ? state.lastTrick : undefined;
   const winnerName =
     completed?.winningSeat === state.mySeat
@@ -722,20 +710,12 @@ familyGame && !done && (
             </div>
           </div>}
         </section>
-          {familyGame && (trumpCard || state.trumpSuit) && (
+          {familyGame && state.trumpSuit && (
             <section className="trump-panel" aria-label="Trump for this hand">
-              {trumpCard && (
-                <div className={`face-card ${["H", "D"].includes(trumpCard.suit) ? "red" : ""}`}
-                  role="img" aria-label={`Trump card: ${label(trumpCard)}`}>
-                  <Face card={trumpCard} />
-                </div>
-              )}
               <div>
                 <p className="eyebrow">TRUMP</p>
-                <h2>{state.trumpSuit ? `${symbols[state.trumpSuit]} ${suits[state.trumpSuit]}` : trumpCard ? label(trumpCard) : "Choosing trump"}</h2>
-                <p>{state.gameType === GameType.SevenSix
-                  ? `${trumpCard ? label(trumpCard) + " · " : ""}Set aside for this hand. No player can hold it.`
-                  : declarer
+                <h2>{state.trumpSuit ? `${symbols[state.trumpSuit]} ${suits[state.trumpSuit]}` : "Choosing trump"}</h2>
+                <p>{declarer
                     ? `${declarer.seatIndex === state.mySeat ? "You" : declarer.displayName} won the auction at ${state.contract} and named it. The 5, the jack and the ace of hearts are the top three trumps.`
                     : "The 5, the jack and the ace of hearts are the top three trumps."}</p>
               </div>
@@ -755,9 +735,7 @@ familyGame && !done && (
             <ChatPanel />
           </details>
           <p className="table-tip">
-            {state.gameType === GameType.SevenSix
-              ? "Make your bid exactly to earn a bonus. The dealer cannot make the total bids equal the number of tricks."
-              : "The five of trump is the highest card, then the jack of trump, then the ace of hearts — which is trump in every suit."}
+            The five of trump is the highest card, then the jack of trump, then the ace of hearts — which is trump in every suit.
           </p>
         </aside>
       </div>

@@ -1208,7 +1208,7 @@ export function setupGameHandlers(
           if (
             !old ||
             seat === undefined ||
-            old.gameType !== GameType.FortyFives ||
+            (old.gameType !== GameType.FortyFives && old.gameType !== GameType.SevenSix) ||
             old.engine.getState().phase !== GamePhase.GameOver ||
             typeof ready !== "boolean"
           )
@@ -1456,21 +1456,22 @@ async function finalizeGame(
   const room = await service.getRoom(gameId);
   if (!room) return;
   await broadcastStates(io, service, gameId);
+  const { scores } = room.engine.getState();
+  // Seven-Six has no tiebreak. Never credit just the first tied player.
+  const tied = room.gameType === GameType.SevenSix &&
+    scores.filter(score => score === Math.max(...scores)).length > 1;
+  const winnerSeat = tied ? -1 : room.engine.getWinnerSeat();
   let saved = false;
   try {
-    await persistenceService.saveCompletedGame(
-      gameId,
-      room,
-      room.engine.getWinnerSeat(),
-    );
+    await persistenceService.saveCompletedGame(gameId, room, winnerSeat);
     saved = true;
   } catch (error) {
     console.error("Result save failed; reconnect can retry", gameId, error);
   }
   io.to(gameId).emit("game:over", {
     gameId,
-    finalScores: room.engine.getState().scores,
-    winnerSeat: room.engine.getWinnerSeat(),
+    finalScores: scores,
+    winnerSeat,
     saved,
   });
 }

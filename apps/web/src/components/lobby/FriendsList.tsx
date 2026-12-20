@@ -181,6 +181,7 @@ export function FriendsList() {
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [game, setGame] = useState(GameType.FortyFives);
   const [starting, setStarting] = useState<Person>();
   useEffect(() => {
     if (!starting) return;
@@ -206,8 +207,11 @@ export function FriendsList() {
     socket.once("room:created", created);
     socket.once("room:error", failed);
     socket.emit("room:create", {
-      gameType: GameType.FortyFives,
-      config: { maxPlayers: 2, targetScore: 120 },
+      gameType: game,
+      config: {
+        maxPlayers: 2,
+        targetScore: game === GameType.SevenSix ? 0 : 120,
+      },
     });
     return () => {
       current = false;
@@ -215,7 +219,7 @@ export function FriendsList() {
       socket.off("room:created", created);
       socket.off("room:error", failed);
     };
-  }, [starting, socket, router]);
+  }, [starting, socket, router, game]);
   async function change(path: string, success: string, body?: object) {
     setBusy(true);
     setMessage("");
@@ -315,7 +319,20 @@ export function FriendsList() {
         ) : !data.friends.length ? (
           <p>Once someone accepts, you can invite them here.</p>
         ) : (
-          <p>Play 45s opens a two-player table and sends an in-app invite.</p>
+          <>
+            <label className="friend-game">
+              Game
+              <select
+                disabled={locked}
+                value={game}
+                onChange={(e) => setGame(e.target.value as GameType)}
+              >
+                <option value={GameType.FortyFives}>Auction 45s</option>
+                <option value={GameType.SevenSix}>Seven-Six</option>
+              </select>
+            </label>
+            <p>Play opens a two-player table and sends an invite.</p>
+          </>
         )}
         {data.friends.map((p) => (
           <div key={p.id} className="person-row">
@@ -326,7 +343,11 @@ export function FriendsList() {
                 className="button primary"
                 onClick={() => setStarting(p)}
               >
-                {starting?.id === p.id ? "Opening…" : "Play 45s"}
+                {starting?.id === p.id
+                  ? "Opening…"
+                  : game === GameType.SevenSix
+                    ? "Play 7/6"
+                    : "Play 45s"}
               </button>
             </div>
             <button

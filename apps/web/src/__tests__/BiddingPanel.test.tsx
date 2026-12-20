@@ -35,6 +35,17 @@ function setup(overrides: Partial<VisibleGameState> = {}) {
   return { onBid, props, ...render(<BiddingPanel {...props} />) };
 }
 describe("Seven-Six bidding controls", () => {
+  it("follows the server's legal bids, including zero", () => {
+    const { onBid } = setup({ legalBids: [0, 2] });
+    expect(
+      screen
+        .getByRole("button", { name: "Select bid 1" })
+        .hasAttribute("disabled"),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Select bid 0" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit bid: 0" }));
+    expect(onBid).toHaveBeenCalledExactlyOnceWith(0);
+  });
   it("uses number tiles and an explicit submit button without a stepper", async () => {
     const { onBid } = setup();
     const user = userEvent.setup();
@@ -89,8 +100,11 @@ describe("Seven-Six bidding controls", () => {
     expect(onBid).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Select bid 4" }));
     expect(
-      (screen.getByRole("button", { name: "Submit bid: 4" }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole("button", {
+          name: "Submit bid: 4",
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
   });
   it("clears a selection the dealer restriction makes illegal", async () => {

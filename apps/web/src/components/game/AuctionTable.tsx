@@ -1,67 +1,19 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { useTable } from "./useTable";
+import { suitName, rank, id, cardName, red, Pip, Face } from "./TableCards";
 import {
   GamePhase as Phase,
   type VisibleGameState as State,
   type Card,
   type PlayedCard,
 } from "@card-game/shared-types";
-import { useGameStore } from "@card-game/shared-store";
-import { useSocket } from "@/hooks/useSocket";
 import { Dialog } from "../Dialog";
 import { RulesModal } from "../RulesModal";
-import { useConnection } from "../ConnectionProvider";
 import { ReadingSize } from "../ReadingSize";
 import { TableChat } from "./TableChat";
 
-const symbol: Record<string, string> = { H: "♥", D: "♦", C: "♣", S: "♠" };
-const suitName: Record<string, string> = {
-  H: "Hearts",
-  D: "Diamonds",
-  C: "Clubs",
-  S: "Spades",
-};
-const rank = (c: Card) => ["J", "Q", "K", "A"][c.rank - 11] ?? String(c.rank);
-const id = (c: Card) => rank(c) + symbol[c.suit];
-const cardName = (c: Card) =>
-  (["Jack", "Queen", "King", "Ace"][c.rank - 11] ?? String(c.rank)) +
-  " of " +
-  suitName[c.suit];
-const red = (s: string) => s === "H" || s === "D";
 const signed = (n: number) => (n > 0 ? "+" + n : n);
-// Vector pips avoid the emoji substitution and clipping of system suit fonts.
-const pips: Record<string, string> = {
-  H: "M20 36C16 31 2 22 2 12C2 1 15 -1 20 8C25 -1 38 1 38 12C38 22 24 31 20 36Z",
-  D: "M20 0L35 20L20 40L5 20Z",
-  C: "M18 27C12 35 1 31 1 22C1 16 7 12 13 14C6 2 24 -5 29 6Q31 10 27 14C33 12 39 16 39 22C39 31 28 35 22 27Q22 34 28 38H12Q18 34 18 27Z",
-  S: "M20 1C17 7 2 15 2 23C2 32 13 35 18 27Q18 34 12 39H28Q22 34 22 27C27 35 38 32 38 23C38 15 23 7 20 1Z",
-};
-function Pip({ suit }: { suit: string }) {
-  return (
-    <svg
-      className="ca-pip"
-      viewBox="0 0 40 40"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path d={pips[suit]} />
-    </svg>
-  );
-}
-function Face({ card }: { card: Card }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={"ca-face " + (red(card.suit) ? "ca-red" : "")}
-    >
-      <b>{rank(card)}</b>
-      <Pip suit={card.suit} />
-      <b>{rank(card)}</b>
-    </span>
-  );
-}
-
 // Clockwise from the viewer. In a four-player game the partner is across the table.
 const seats: Record<number, string[]> = {
   2: ["south", "north"],
@@ -88,17 +40,10 @@ export function AuctionTable({
     currentPlayerSeat: turn,
     lastTrick: last,
   } = s;
-  const router = useRouter(),
-    socket = useSocket(),
-    connection = useConnection();
-  const { error, setError } = useGameStore();
-
   const [menu, setMenu] = useState(false),
     [scoresOpen, setScoresOpen] = useState(false),
     [rules, setRules] = useState(false);
   const [previous, setPrevious] = useState<State["lastTrick"]>();
-  const [elapsed, setElapsed] = useState(0);
-  const [pending, setPending] = useState("");
   const [choice, setChoice] = useState<{
     key: string;
     value: number | string;
@@ -121,10 +66,11 @@ export function AuctionTable({
     s.myKeep?.length,
     s.rematchSeats?.includes(me),
   ].join("/");
+  const { router, socket, locked, send, name, seatName, warnings } = useTable(
+    s,
+    key,
+  );
   const value = choice?.key === key ? choice.value : undefined;
-  const locked = pending === key || !connection.connected;
-  const name = (seat: number) =>
-    seat === me ? "You" : players[seat]?.displayName;
   const mySide = (seat: number) => seat % 2 === me % 2;
   const teams = players.length > 2;
   const us = me % 2,
@@ -145,50 +91,9 @@ export function AuctionTable({
   const keep =
     s.myKeep ?? (picked?.round === roundNumber ? picked.cards : defaults);
   const selected = s.legalMoves.find((c) => id(c) === value);
-  const offline = players.filter(
-    (p) => !p.isAI && !p.isConnected && p.seatIndex !== me,
-  );
   const votes = s.rematchSeats ?? [],
     voted = votes.includes(me);
   const high = Math.max(0, ...(s.bids ?? []).map((b) => b ?? 0));
-  useEffect(() => {
-    if (s.nextGameId) router.replace("/game/" + s.nextGameId);
-  }, [s.nextGameId, router]);
-  useEffect(() => {
-    if (over)
-      for (const k of Object.keys(localStorage))
-        if (
-          k.startsWith("cardarena-last-game") &&
-          localStorage.getItem(k) === gameId
-        )
-          localStorage.removeItem(k);
-  }, [over, gameId]);
-  useEffect(() => {
-    if (!offline.length) return;
-    const start = Date.now();
-    setElapsed(0);
-    const timer = setInterval(() => setElapsed(Date.now() - start), 500);
-    return () => clearInterval(timer);
-  }, [s.serverTime, offline.length]);
-  useEffect(() => {
-    if (error || !connection.connected || pending !== key) {
-      setPending("");
-      return;
-    }
-    if (!pending) return;
-    const timer = setTimeout(() => {
-      setPending("");
-      setError("No confirmation. Refreshing the table…");
-      socket.emit("game:join", { gameId });
-    }, 8000);
-    return () => clearTimeout(timer);
-  }, [pending, key, error, connection.connected, socket, setError, gameId]);
-  function send(action: () => void) {
-    if (locked || !socket.connected) return;
-    setPending(key);
-    setError(null);
-    action();
-  }
   function pick(c: Card) {
     if (draw) {
       const next = keep.some((k) => id(k) === id(c))
@@ -196,23 +101,6 @@ export function AuctionTable({
         : [...keep, c];
       setPicked({ round: roundNumber, cards: next });
     } else setChoice(value === id(c) ? undefined : { key, value: id(c) });
-  }
-  // Keep full names in the score sheet and accessible labels. Give long or
-  // duplicate names stable short labels on the felt, even when a seat is empty.
-  const shortNames = players.map(({ seatIndex: i, isAI }) => {
-    const full = name(i).trim();
-    if (Array.from(full).length <= 9) return full;
-    const words = full.split(/\s+/);
-    const short = isAI ? words.at(-1)! : words[0];
-    return Array.from(short).length <= 9
-      ? short
-      : Array.from(full).slice(0, 7).join("") + "…";
-  });
-  function seatName(i: number) {
-    const text = shortNames[i];
-    if (i === me || shortNames.filter((x) => x === text).length === 1)
-      return text;
-    return Array.from(text).slice(0, 6).join("") + " " + (i + 1);
   }
   // Only completed tricks count. High trump is a single, transferable bonus.
   const playerPoints = (p: State["players"][number]) =>
@@ -405,52 +293,7 @@ export function AuctionTable({
             )}
           </div>
         )}
-        {!connection.connected && (
-          <div className="ca-warning" role="alert">
-            {connection.message}{" "}
-            <button onClick={connection.retry}>Reconnect</button>
-          </div>
-        )}
-        {error && (
-          <div className="ca-warning" role="alert">
-            {error} <button onClick={() => setError(null)}>Dismiss</button>
-          </div>
-        )}
-        {!over &&
-          offline.map((p) => {
-            const left = Math.ceil(
-              ((s.replaceAfter?.[p.seatIndex] ?? 0) -
-                (s.serverTime ?? Date.now()) -
-                elapsed) /
-                1000,
-            );
-            return (
-              <div className="ca-warning" key={p.seatIndex}>
-                {p.displayName} disconnected.{" "}
-                {left > 0 ? (
-                  "Bot available in " + left + "s"
-                ) : (
-                  <button
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "Replace " +
-                            p.displayName +
-                            " for the rest of this match?",
-                        )
-                      )
-                        socket.emit("game:replace_with_ai", {
-                          gameId,
-                          seatIndex: p.seatIndex,
-                        });
-                    }}
-                  >
-                    Continue with a bot
-                  </button>
-                )}
-              </div>
-            );
-          })}
+        {warnings}
         <div className="ca-body" data-finished={finished}>
           <div className="ca-center">
             {finished ? (

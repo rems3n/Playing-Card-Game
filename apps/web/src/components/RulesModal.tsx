@@ -251,51 +251,39 @@ const RUMMY_RULES = {
 
 const SEVEN_SIX_RULES = {
   title: "Seven-Six",
-  overview:
-    "A trick-taking bidding game where hand sizes shrink then grow. Bid exactly how many tricks you'll take — hit your bid to score, miss and you get zero!",
-  players: "2-7 players",
-  deck: "Standard 52-card deck (no jokers)",
-  goal: "Have the highest cumulative score after all rounds.",
+  overview: "Bid how many tricks you’ll take. Each player scores separately.",
+  players: "2–7 players",
+  deck: "52 cards, aces high",
+  goal: "Have the most points after 13 hands.",
   sections: [
     {
-      heading: "Round Structure",
+      heading: "The deal",
       items: [
-        "Hands go: 7, 6, 5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7 (13 rounds for 2-7 players).",
-        "For 8+ players, the max hand size adjusts so cards fit.",
-        "First dealer is chosen by dealing one card each — highest card (suit tiebreak: Spades > Hearts > Clubs > Diamonds) deals first.",
+        "Start with seven cards each. Deal one fewer each hand down to one, then one more each hand back to seven.",
+        "The high card in a draw picks the first dealer. The deal moves clockwise each hand.",
+        "Turn up one extra card. Its suit is trump. Nobody can play that card.",
       ],
     },
     {
-      heading: "Dealing & Trump",
+      heading: "Your bid",
       items: [
-        "Dealer deals cards clockwise, one at a time.",
-        "After dealing, the top card of the remaining deck is flipped face-up — its suit is trump for the round.",
+        "Start left of the dealer and go clockwise. Bid any number from zero to the number of cards in your hand.",
+        "The dealer bids last. The total of all bids cannot equal the number of tricks available.",
       ],
     },
     {
-      heading: "Bidding",
+      heading: "Each trick",
       items: [
-        "Bidding starts clockwise from the dealer.",
-        "Each player bids how many tricks they expect to win (0 to hand size).",
-        "Dealer restriction: the total of all bids cannot equal the hand size. The dealer must choose a different number.",
-      ],
-    },
-    {
-      heading: "Playing Tricks",
-      items: [
-        "Player clockwise from dealer leads the first trick.",
-        "You must follow the led suit if you have it. You may only play trump or off-suit cards when you have none of the led suit.",
-        'Trump cannot be led until it has been "broken" (played on a previous trick). Exception: if your hand is all trump.',
-        "Highest trump wins; otherwise, highest card of the led suit wins. Off-suit non-trump never wins.",
+        "The player to the dealer’s left leads first. Everyone plays one card clockwise. Follow the first suit if you can. Otherwise play any card.",
+        "Only lead trump after someone has played it, or when all your cards are trump.",
+        "Highest trump wins. If nobody played trump, the highest card of the first suit wins. The winner leads next.",
       ],
     },
     {
       heading: "Scoring",
       items: [
-        "Hit your bid exactly: score bid + 10 points.",
-        "Miss your bid (over or under): score 0 points.",
-        "Example: bid 3 and take 3 tricks = 13 points. Bid 3 and take 2 or 4 = 0 points.",
-        "Dealer rotates clockwise each round. Highest total score wins.",
+        "Take exactly your bid to earn 10 points plus your bid. Take more or fewer and score zero.",
+        "Bid zero and take no tricks to earn 10 points. Bid three and take three to earn 13.",
       ],
     },
   ],
