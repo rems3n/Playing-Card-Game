@@ -9,11 +9,21 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     MARKETING_VERSION: "1.0"
     GENERATE_INFOPLIST_FILE: YES
+packages:
+  SocketIO:
+    url: https://github.com/socketio/socket.io-client-swift.git
+    exactVersion: 16.1.1
+  LiveKit:
+    url: https://github.com/livekit/client-sdk-swift.git
+    exactVersion: 2.21.0
 targets:
   CardArena:
     type: application
     platform: iOS
     sources: [Core, CardArena]
+    dependencies:
+      - package: SocketIO
+      - package: LiveKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cardarena.app
@@ -25,7 +35,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        NSMicrophoneUsageDescription: Record a voice note to share with the players at your table.
+        NSMicrophoneUsageDescription: Record a voice note or speak on a call at your table.
+        NSCameraUsageDescription: Share video with other players when you turn on your camera.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
