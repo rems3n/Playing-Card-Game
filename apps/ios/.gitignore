@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+build/
+*.xcodeproj/
+*.p12
+*.mobileprovision
+*.p8
+*.ipa
+CardArena/Assets.xcassets/AppIcon.appiconset/Icon.png

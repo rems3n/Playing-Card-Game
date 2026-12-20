@@ -1,0 +1,47 @@
+name: CardArena iPhone
+on:
+  push:
+    branches: [feature/cardarena-ios, main]
+    paths: ['apps/ios/**', '.github/workflows/ios.yml']
+    tags: ['ios-beta-*']
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: apps/ios
+jobs:
+  validate:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - run: brew install xcodegen
+      - run: bash ci/prepare.sh
+      - run: bash ci/test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-results
+          path: apps/ios/build/*.xcresult
+          retention-days: 5
+  beta:
+    if: startsWith(github.ref, 'refs/tags/ios-beta-')
+    needs: validate
+    environment: ios-beta
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: bash ci/prepare.sh
+      - run: bash ci/beta.sh
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          BUNDLE_ID: ${{ vars.BUNDLE_ID }}
