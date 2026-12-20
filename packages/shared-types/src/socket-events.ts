@@ -34,7 +34,35 @@ export interface WaitingRoomState {
 
 // ── Client → Server events ──
 
+export interface TableMessage {
+  gameId: string;
+  id: string;
+  seatIndex: number;
+  displayName: string;
+  text: string;
+  timestamp: number;
+  seconds?: number;
+}
 export interface ClientToServerEvents {
+  "room:swap": (data: { roomId: string; from: number; to: number }) => void;
+  "game:rematch": (data: { gameId: string; ready: boolean }) => void;
+  "chat:history": (
+    data: { gameId: string },
+    reply: (messages: TableMessage[]) => void,
+  ) => void;
+  "chat:voice": (
+    data: { gameId: string; id: string },
+    reply: (audio: ArrayBuffer | null) => void,
+  ) => void;
+  "chat:send": (
+    data: { gameId: string; text?: string; audio?: ArrayBuffer },
+    reply: (error: string | null) => void,
+  ) => void;
+  "game:keep": (data: {
+    gameId: string;
+    roundNumber: number;
+    cards: Card[];
+  }) => void;
   "game:join": (data: { gameId: string }) => void;
   "game:leave": (data: { gameId: string }) => void;
   "game:play_card": (data: { gameId: string; card: Card }) => void;
@@ -175,12 +203,7 @@ export interface ServerToClientEvents {
     gameType: GameType;
   }) => void;
 
-  "chat:message": (data: {
-    seatIndex: number;
-    displayName: string;
-    text: string;
-    timestamp: number;
-  }) => void;
+  "chat:message": (data: TableMessage) => void;
 
   "presence:update": (data: { userId: string; online: boolean }) => void;
 

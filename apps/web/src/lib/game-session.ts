@@ -40,6 +40,8 @@ export function getPlayerSession(name?: string): Promise<PlayerSession> {
       }),
     });
     const result = await response.json();
+    if (result.expiredGuest && current === generation)
+      window.dispatchEvent(new Event("guest-expired"));
     if (!response.ok) throw new Error(result.error ?? "Unable to connect");
     if (current !== generation)
       throw new Error("Player session changed. Please try again.");

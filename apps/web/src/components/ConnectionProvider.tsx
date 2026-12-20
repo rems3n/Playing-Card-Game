@@ -65,6 +65,12 @@ export function ConnectionProvider({
   const { data: session, status } = useSession();
   const [connected, setConnected] = useState(false);
   const [message, setMessage] = useState("");
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const expired = () => setExpired(true);
+    window.addEventListener("guest-expired", expired);
+    return () => window.removeEventListener("guest-expired", expired);
+  }, []);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (status === "loading") return;
@@ -116,6 +122,21 @@ export function ConnectionProvider({
     <Context.Provider
       value={{ connected, message, retry: () => setAttempt((n) => n + 1) }}
     >
+      {expired && !connected && (
+        <div className="ca-expired" role="alert">
+          Your guest pass expired. Starting fresh loses your old seat.{" "}
+          <button
+            className="button primary"
+            onClick={() => {
+              localStorage.removeItem("cardarena-guest-token");
+              localStorage.removeItem("cardarena-last-game");
+              location.assign("/");
+            }}
+          >
+            Start as a new guest
+          </button>
+        </div>
+      )}
       {children}
     </Context.Provider>
   );

@@ -14,6 +14,8 @@ import {
   HeartsEngine,
   SpadesEngine,
   FortyFivesEngine,
+  isTrump,
+  strength,
   RummyEngine,
   SevenSixEngine,
 } from "@card-game/game-engine";
@@ -30,12 +32,21 @@ import {
 } from "./GameStateStore.js";
 
 type AnyEngine =
-  HeartsEngine | SpadesEngine | FortyFivesEngine | RummyEngine | SevenSixEngine;
+  | HeartsEngine
+  | SpadesEngine
+  | FortyFivesEngine
+  | RummyEngine
+  | SevenSixEngine;
 
 export const TRICK_REVIEW_MS = 3500;
 export const ROUND_REVIEW_MS = 5000;
 
 export interface GameRoom {
+  roomCode?: string;
+  nextGameId?: string;
+  rematchSeats?: number[];
+  replaceAfter?: Record<number, number>;
+
   autoDeal?: boolean;
   trickReview?: TrickReview;
   engine: AnyEngine;
@@ -70,6 +81,10 @@ export class GameService {
     const data: SerializedGame = {
       gameId,
       gameType: room.gameType,
+      roomCode: room.roomCode,
+      nextGameId: room.nextGameId,
+      rematchSeats: room.rematchSeats,
+      replaceAfter: room.replaceAfter,
       engineData: room.engine.serialize(),
       trickReview: room.trickReview,
       autoDeal: room.autoDeal ?? false,
@@ -165,6 +180,15 @@ export class GameService {
     const room: GameRoom = {
       engine,
       gameType: data.gameType,
+      roomCode: data.roomCode,
+      nextGameId: data.nextGameId,
+      rematchSeats: data.rematchSeats ?? [],
+      replaceAfter: Object.fromEntries(
+        [...playerSockets.keys()].map((seat) => [
+          seat,
+          data.replaceAfter?.[seat] ?? Date.now() + 30000,
+        ]),
+      ),
       trickReview: data.trickReview,
       autoDeal: data.autoDeal ?? false,
       aiPlayers,
@@ -245,6 +269,7 @@ export class GameService {
     displayName: string,
     userId?: string,
     participantId = userId ?? socketId,
+    preferredSeat?: number,
   ): Promise<number> {
     const room = await this.ensureLoaded(gameId);
     if (!room) throw new Error("Game not found");
@@ -253,6 +278,10 @@ export class GameService {
     const existingSeat = room.socketSeats.get(socketId);
     if (existingSeat !== undefined) {
       room.engine.getState().players[existingSeat].isConnected = true;
+      if (room.replaceAfter?.[existingSeat]) {
+        delete room.replaceAfter[existingSeat];
+        await this.persist(gameId);
+      }
       return existingSeat;
     }
 
@@ -266,6 +295,7 @@ export class GameService {
           room.playerSockets.set(seat, socketId);
           room.socketSeats.set(socketId, seat);
           state.players[seat].isConnected = true;
+          if (room.replaceAfter) delete room.replaceAfter[seat];
           await this.persist(gameId);
           return seat;
         }
@@ -282,7 +312,11 @@ export class GameService {
     const maxSeats = room.engine.getState().config.maxPlayers;
     let seat = -1;
     for (let i = 0; i < maxSeats; i++) {
-      if (!room.playerSockets.has(i) && !room.aiPlayers.has(i)) {
+      if (
+        (preferredSeat === undefined || preferredSeat === i) &&
+        !room.playerSockets.has(i) &&
+        !room.aiPlayers.has(i)
+      ) {
         seat = i;
         break;
       }
@@ -343,10 +377,20 @@ export class GameService {
     const room = await this.ensureLoaded(gameId);
     if (!room) throw new Error("Game not found");
     this.assertNotReviewing(room);
-    if (!(room.engine instanceof SevenSixEngine || room.engine instanceof FortyFivesEngine))
+    if (
+      !(
+        room.engine instanceof SevenSixEngine ||
+        room.engine instanceof FortyFivesEngine
+      )
+    )
       throw new Error("This game does not support manual dealing");
-    if (!Number.isInteger(roundNumber) || room.engine.getState().roundNumber !== roundNumber)
-      throw new Error("This hand has already advanced. Wait for the table to update.");
+    if (
+      !Number.isInteger(roundNumber) ||
+      room.engine.getState().roundNumber !== roundNumber
+    )
+      throw new Error(
+        "This hand has already advanced. Wait for the table to update.",
+      );
     room.engine.startNextRound();
     await this.persist(gameId);
   }
@@ -354,8 +398,14 @@ export class GameService {
   async setAutoDeal(gameId: string, enabled: boolean): Promise<void> {
     const room = await this.ensureLoaded(gameId);
     if (!room) throw new Error("Game not found");
-    if (typeof enabled !== "boolean") throw new Error("Choose on or off for automatic dealing");
-    if (!(room.engine instanceof SevenSixEngine || room.engine instanceof FortyFivesEngine))
+    if (typeof enabled !== "boolean")
+      throw new Error("Choose on or off for automatic dealing");
+    if (
+      !(
+        room.engine instanceof SevenSixEngine ||
+        room.engine instanceof FortyFivesEngine
+      )
+    )
       throw new Error("This game does not support automatic dealing");
     room.autoDeal = enabled;
     await this.persist(gameId);
@@ -405,7 +455,16 @@ export class GameService {
             (c) => c.rank !== card.rank || c.suit !== card.suit,
           );
       }
-      room.trickReview = { until: Date.now() + TRICK_REVIEW_MS, trick, views };
+      room.trickReview = {
+        until:
+          Date.now() +
+          (room.gameType === GameType.FortyFives &&
+          room.engine.getState().config.targetScore === 120
+            ? 2500
+            : TRICK_REVIEW_MS),
+        trick,
+        views,
+      };
     }
     await this.persist(gameId);
     return trick;
@@ -525,6 +584,14 @@ export class GameService {
     await this.persist(gameId);
   }
 
+  async keepCards(gameId: string, seat: number, cards: Card[], round: number) {
+    const room = await this.ensureLoaded(gameId);
+    if (!room || !(room.engine instanceof FortyFivesEngine))
+      throw Error("No draw available.");
+    room.engine.keep(seat, cards, round);
+    await this.persist(gameId);
+  }
+
   async callTrump(
     gameId: string,
     seatIndex: number,
@@ -546,6 +613,12 @@ export class GameService {
     const room = await this.ensureLoaded(gameId);
     if (!room) throw new Error("Game not found");
     const live = room.engine.getVisibleState(seatIndex);
+    const meta = {
+      replaceAfter: room.replaceAfter ?? {},
+      serverTime: Date.now(),
+      rematchSeats: room.rematchSeats,
+      nextGameId: room.nextGameId,
+    };
     const review = room.trickReview;
     if (review && review.until > Date.now()) {
       const view = structuredClone(review.views[seatIndex]);
@@ -554,9 +627,14 @@ export class GameService {
         player.isAI = live.players[seat].isAI;
         player.displayName = live.players[seat].displayName;
       });
-      return { ...view, autoDeal: room.autoDeal ?? false };
+      return { ...view, ...meta, autoDeal: room.autoDeal ?? false };
     }
-    return { ...live, lastTrick: review?.trick, autoDeal: room.autoDeal ?? false };
+    return {
+      ...live,
+      ...meta,
+      lastTrick: review?.trick,
+      autoDeal: room.autoDeal ?? false,
+    };
   }
 
   async getPhase(gameId: string): Promise<GamePhase> {
@@ -589,7 +667,11 @@ export class GameService {
     if (!room) return -1;
     const seat = room.socketSeats.get(socketId);
     if (seat === undefined) return -1;
-    room.engine.getState().players[seat].isConnected = false;
+    const player = room.engine.getState().players[seat];
+    if (!player.isConnected) return -1;
+    player.isConnected = false;
+    (room.replaceAfter ??= {})[seat] = Date.now() + 30000;
+    room.rematchSeats = room.rematchSeats?.filter((s) => s !== seat);
     this.persist(gameId).catch(() => {});
     return seat;
   }
@@ -607,6 +689,7 @@ export class GameService {
       AIDifficulty.Intermediate,
       player.displayName + " (AI)",
     );
+    if (room.replaceAfter) delete room.replaceAfter[seatIndex];
     room.aiPlayers.set(seatIndex, ai);
     room.engine.setPlayer(seatIndex, null, ai.displayName, true);
 
@@ -615,6 +698,20 @@ export class GameService {
     room.playerSockets.delete(seatIndex);
 
     await this.persist(gameId);
+  }
+
+  async saveRoom(gameId: string) {
+    await this.persist(gameId);
+  }
+
+  gamesForSocket(socketId: string) {
+    return [...this.games].flatMap(([gameId, room]) => {
+      const seat = room.socketSeats.get(socketId);
+      return seat !== undefined &&
+        room.engine.getState().players[seat].isConnected
+        ? [{ gameId, seat }]
+        : [];
+    });
   }
 
   findGameBySocket(socketId: string): { gameId: string; seat: number } | null {
@@ -667,9 +764,16 @@ export class GameService {
         // Leave a readable score summary, and recheck the preference after waiting.
         await this.delay(ROUND_REVIEW_MS);
         if (this.games.get(gameId) !== room) return;
-        if (room.engine.getState().phase !== GamePhase.RoundScoring ||
-            room.engine.getState().roundNumber !== round) continue;
-        if (!room.autoDeal && !room.engine.getState().players.every((p) => p.isAI)) return;
+        if (
+          room.engine.getState().phase !== GamePhase.RoundScoring ||
+          room.engine.getState().roundNumber !== round
+        )
+          continue;
+        if (
+          !room.autoDeal &&
+          !room.engine.getState().players.every((p) => p.isAI)
+        )
+          return;
         room.engine.startNextRound();
         await this.persist(gameId);
         await onStateChanged?.();
@@ -709,6 +813,33 @@ export class GameService {
     if (!room) return;
 
     const state = room.engine.getState();
+
+    if (
+      state.phase === GamePhase.Drawing &&
+      room.engine instanceof FortyFivesEngine
+    ) {
+      const engine = room.engine;
+      for (const seat of room.aiPlayers.keys()) {
+        const view = engine.getVisibleState(seat);
+        if (view.myKeep || view.phase !== GamePhase.Drawing) continue;
+        const trump = state.trumpSuit!;
+        const sorted = [...view.myHand].sort(
+          (a, b) => strength(b, trump, true) - strength(a, trump, true),
+        );
+        const count = Math.max(
+          view.minKeep!,
+          sorted.filter((c) => isTrump(c, trump) || c.rank === 13).length,
+        );
+        engine.keep(
+          seat,
+          sorted.slice(0, Math.min(5, count)),
+          state.roundNumber,
+        );
+      }
+      await this.persist(gameId);
+      await onStateChanged?.();
+      return;
+    }
 
     // ── Hearts: AI passing ──
     if (
@@ -827,6 +958,12 @@ export class GameService {
 
       while (ai && room.engine.getState().phase === GamePhase.Playing) {
         const rummyEngine = room.engine as RummyEngine;
+        // Going out or exhausting the stock can deal a new hand immediately.
+        // End this turn even when the next hand is already in Playing.
+        const round = rummyEngine.getState().roundNumber;
+        const changedHand = () =>
+          rummyEngine.getState().roundNumber !== round ||
+          rummyEngine.getState().phase !== GamePhase.Playing;
         const visibleState = rummyEngine.getVisibleState(currentSeat);
 
         // Draw
@@ -837,8 +974,7 @@ export class GameService {
           await this.persist(gameId);
         }
 
-        // Check if round ended (shouldn't happen after draw, but just in case)
-        if (rummyEngine.getState().phase !== GamePhase.Playing) break;
+        if (changedHand()) break;
 
         // Lay melds
         const hand = rummyEngine.getState().players[currentSeat].hand;
@@ -848,13 +984,13 @@ export class GameService {
             await this.delay(500);
             rummyEngine.layMeld(currentSeat, meld);
             await this.persist(gameId);
-            if (rummyEngine.getState().phase !== GamePhase.Playing) break;
+            if (changedHand()) break;
           } catch {
             // Meld may fail if cards overlap between melds — skip
           }
         }
 
-        if (rummyEngine.getState().phase !== GamePhase.Playing) break;
+        if (changedHand()) break;
 
         // Lay off whatever fits a meld on the table. This is how a hand of
         // one or two cards goes out; a bounded loop, since each pass
@@ -863,12 +999,17 @@ export class GameService {
           const fit = rummyEngine.getLegalLayOffs(currentSeat)[0];
           if (!fit) break;
           await this.delay(400);
-          rummyEngine.layOff(currentSeat, fit.card, fit.ownerSeat, fit.meldIndex);
+          rummyEngine.layOff(
+            currentSeat,
+            fit.card,
+            fit.ownerSeat,
+            fit.meldIndex,
+          );
           await this.persist(gameId);
-          if (rummyEngine.getState().phase !== GamePhase.Playing) break;
+          if (changedHand()) break;
         }
 
-        if (rummyEngine.getState().phase !== GamePhase.Playing) break;
+        if (changedHand()) break;
 
         // Discard (if hand is not empty — could be empty if last meld cleared it)
         if (rummyEngine.getState().players[currentSeat].hand.length > 0) {
@@ -879,7 +1020,7 @@ export class GameService {
           await this.persist(gameId);
         }
 
-        if (rummyEngine.getState().phase !== GamePhase.Playing) break;
+        if (changedHand()) break;
 
         currentSeat = rummyEngine.getState().currentPlayerSeat;
         ai = room.aiPlayers.get(currentSeat);
@@ -902,7 +1043,9 @@ export class GameService {
           gameId,
           room,
           currentSeat,
-          1500 + Math.random() * 1000,
+          room.gameType === GameType.FortyFives
+            ? 650 + Math.random() * 250
+            : 1500 + Math.random() * 1000,
         ))
       )
         return;

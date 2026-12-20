@@ -3,6 +3,7 @@
 import { Dialog } from "./Dialog";
 
 interface RulesModalProps {
+  classic?: boolean;
   gameType: "hearts" | "spades" | "forty-fives" | "rummy" | "seven-six";
   open: boolean;
   onClose: () => void;
@@ -96,11 +97,12 @@ const SPADES_RULES = {
   ],
 };
 
-const FORTY_FIVES_RULES = {
+const CLASSIC_RULES = {
   title: "45s",
   overview:
     "Bid for the right to name trump, then take tricks. Each trick is worth 5 points and the highest trump played is worth 5 more, so 30 points are on the table every hand. A side that bids and falls short loses its bid instead of scoring.",
-  players: "2, 4 or 6 players. Four and six play in two teams, sitting alternately.",
+  players:
+    "2, 4 or 6 players. Four and six play in two teams, sitting alternately.",
   deck: "All 52 cards",
   goal: "First side to 45 points wins.",
   sections: [
@@ -154,6 +156,51 @@ const FORTY_FIVES_RULES = {
   ],
 };
 
+const FORTY_FIVES_RULES = {
+  title: "Auction 45s",
+  overview: "Play five tricks each hand. Take enough points to meet your bid.",
+  players: "2 players or two alternating teams of 2 or 3",
+  deck: "52 cards",
+  goal: "First side to 120 points",
+  sections: [
+    {
+      heading: "Auction & kitty",
+      items: [
+        "Each player gets five cards. Starting left of the dealer, bid once or pass. Raise to 15, 20, 25 or 30. If everyone passes to the dealer, the dealer takes 15.",
+        "The high bidder calls trump, then picks up the three-card kitty. Only the bidder sees it.",
+      ],
+    },
+    {
+      heading: "Discard & draw",
+      items: [
+        "Tap the cards to keep. Keep one to five cards, or at least two at a six-seat table. The rest are discarded.",
+        "Once everyone confirms, each player draws back to five, starting left of the dealer. The bidder leads.",
+      ],
+    },
+    {
+      heading: "Play a trick",
+      items: [
+        "The ace of hearts always belongs to trump. Follow a plain suit or play trump. If void, play any card.",
+        "On a trump lead, follow trump if possible. You can play off suit if all your trumps are among the top three and higher than the lead.",
+        "Highest trump wins, otherwise highest card of the led suit. The winner leads next.",
+      ],
+    },
+    {
+      heading: "High to low",
+      items: [
+        "Trump order is 5, J, A♥, ace of trump (if different), K, Q, then remaining numbers.",
+        "Plain suits start K, Q, J. Numbers run 10 down to 2 in red and 2 up to 10 in black. A♦ is lowest when plain. A black ace ranks just below the jack when plain.",
+      ],
+    },
+    {
+      heading: "Scoring",
+      items: [
+        "Each trick earns 5. The highest trump played earns another 5. Miss the bid and your side loses the bid amount instead of scoring.",
+        "The first side to 120 wins. If both reach 120 on the same hand, the bidding side wins.",
+      ],
+    },
+  ],
+};
 const RUMMY_RULES = {
   title: "Rummy",
   overview:
@@ -259,8 +306,14 @@ const RULES: Record<string, typeof HEARTS_RULES> = {
   "seven-six": SEVEN_SIX_RULES,
 };
 
-export function RulesModal({ gameType, open, onClose }: RulesModalProps) {
-  const rules = RULES[gameType];
+export function RulesModal({
+  classic,
+  gameType,
+  open,
+  onClose,
+}: RulesModalProps) {
+  const rules =
+    classic && gameType === "forty-fives" ? CLASSIC_RULES : RULES[gameType];
   if (!rules) return null;
 
   return (

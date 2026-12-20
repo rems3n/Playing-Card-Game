@@ -17,11 +17,17 @@ export default function WaitingRoom() {
   const [name, setName] = useState("");
   const [room, setRoom] = useState<WaitingRoomState | null>(null);
   const botLevel =
-    { beginner: "beginner", intermediate: "medium", advanced: "medium", expert: "expert" }[
-      room?.config?.aiDifficulty ?? "intermediate"
-    ] ?? "medium";
+    {
+      beginner: "beginner",
+      intermediate: "medium",
+      advanced: "medium",
+      expert: "expert",
+    }[room?.config?.aiDifficulty ?? "intermediate"] ?? "medium";
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [swap, setSwap] = useState<number | null>(null);
+  const [copy, setCopy] = useState(false);
   const invites = useInviteConfig();
   useEffect(() => {
     const update = (state: WaitingRoomState) => {
@@ -35,6 +41,7 @@ export default function WaitingRoom() {
     const failed = ({ message }: { message: string }) => {
       setError(message);
       setStarting(false);
+      if (message.includes("freed your seat")) setRoom(null);
     };
     const join = () => socket.emit("room:join", { roomId: id });
     socket.on("room:update", update);
@@ -65,23 +72,38 @@ export default function WaitingRoom() {
     room?.gameType === "seven-six"
       ? "Seven-Six"
       : room?.gameType === "forty-fives"
-        ? "45s"
+        ? "Auction 45s"
         : "cards";
   return (
     <div className="waiting-page">
-      <Link className="text-link" href="/">
-        ← Games
-      </Link>
-      <div className="waiting-intro">
-        <p className="eyebrow">PRIVATE TABLE</p>
-        <h1>
-          {room?.gameType === "seven-six"
-            ? "Seven-Six"
-            : room?.gameType === "forty-fives"
-              ? "45s"
-              : "Your private table"}
-        </h1>
-        <p>Share the room code below. Seats are held for people who join.</p>
+      <div className="ca-invite">
+        <div>
+          <p className="eyebrow">{gameName} · PRIVATE ROOM</p>
+          <strong>{id}</strong>
+        </div>
+        <button
+          className="button primary"
+          onClick={async () => {
+            try {
+              if (navigator.share)
+                await navigator.share({
+                  title: "CardArena",
+                  text: "Join my " + gameName + " table",
+                  url: location.href,
+                });
+              else {
+                await navigator.clipboard.writeText(location.href);
+                setCopy(true);
+                setTimeout(() => setCopy(false), 3000);
+              }
+            } catch (e) {
+              if ((e as Error).name !== "AbortError")
+                setError("Share the room code or copy the link below.");
+            }
+          }}
+        >
+          {copy ? "Link copied" : "Invite friends"}
+        </button>
       </div>
       {!connection.connected && (
         <p className="notice" role="status">
@@ -94,7 +116,18 @@ export default function WaitingRoom() {
           {error}
         </p>
       )}
-      {!session?.user && (
+      {!session?.user && me && me.displayName !== "Guest" && !edit && (
+        <button
+          className="ca-rename"
+          onClick={() => {
+            setName(me.displayName);
+            setEdit(true);
+          }}
+        >
+          Playing as {me.displayName} · Edit
+        </button>
+      )}
+      {!session?.user && (edit || !me || me.displayName === "Guest") && (
         <form
           className="room-name-form"
           onSubmit={async (e) => {
@@ -102,6 +135,7 @@ export default function WaitingRoom() {
             if (!name.trim()) return;
             try {
               await connectPlayer(name.trim());
+              setEdit(false);
             } catch (error) {
               setError(
                 error instanceof Error
@@ -116,15 +150,15 @@ export default function WaitingRoom() {
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={
-                room?.players[room.mySeat ?? 0]?.displayName ??
-                "Enter your name"
-              }
+              placeholder="Enter your name"
               maxLength={50}
               autoComplete="nickname"
             />
           </label>
-          <button className="button secondary" disabled={!name.trim()}>
+          <button
+            className="button secondary"
+            disabled={!name.trim() || name.trim() === "Guest"}
+          >
             Update name
           </button>
         </form>
@@ -137,17 +171,49 @@ export default function WaitingRoom() {
               {room?.players.length ?? 0} / {room?.maxPlayers ?? "—"} players
             </span>
           </div>
+          {host && room?.gameType === "forty-fives" && (
+            <p className="ca-help">
+              {swap === null
+                ? "Tap two seat numbers to swap players."
+                : "Choose another seat to swap. Everyone will need to ready up again."}
+            </p>
+          )}
           {room ? (
             Array.from({ length: room.maxPlayers }, (_, i) => {
-              const player = room.players[i];
+              const player = room.players.find((p) => p.seatIndex === i);
               return (
                 <div
                   className={`waiting-seat ${player ? "" : "empty"}`}
                   key={i}
                 >
-                  <span className="avatar">
-                    {player ? player.displayName[0] : "+"}
-                  </span>
+                  {host && room.gameType === "forty-fives" ? (
+                    <button
+                      className="ca-seat"
+                      disabled={
+                        !connection.connected || (!player && swap === null)
+                      }
+                      aria-label={"Move seat " + (i + 1)}
+                      aria-pressed={swap === i}
+                      onClick={() => {
+                        if (swap === null) setSwap(i);
+                        else {
+                          if (i !== swap)
+                            socket.emit("room:swap", {
+                              roomId: id,
+                              from: swap,
+                              to: i,
+                            });
+                          setSwap(null);
+                        }
+                      }}
+                    >
+                      {swap === i ? "✓" : i + 1}
+                    </button>
+                  ) : (
+                    <span className="avatar">
+                      {player ? player.displayName[0] : "+"}
+                    </span>
+                  )}
                   <div>
                     <strong>
                       {player
@@ -163,7 +229,7 @@ export default function WaitingRoom() {
                                 ? "Ready"
                                 : "Not ready yet"
                           }`
-                        : "A bot joins here when the game starts"}
+                        : "Bot if open"}
                     </small>
                   </div>
                   {host && player && i !== room.mySeat && (
@@ -171,13 +237,16 @@ export default function WaitingRoom() {
                       className="button secondary seat-action"
                       disabled={!connection.connected}
                       onClick={() =>
+                        confirm(
+                          "Remove " + player.displayName + " from the room?",
+                        ) &&
                         socket.emit("room:remove_player", {
                           roomId: id,
                           seatIndex: i,
                         })
                       }
                     >
-                      Free seat
+                      Remove
                     </button>
                   )}
                   <span className="seat-number">
@@ -193,11 +262,16 @@ export default function WaitingRoom() {
           )}
           <p className="setup-note">
             {host
-              ? notReady.length
-                ? `Waiting for ${notReady.map((p) => (p.seatIndex === room?.mySeat ? "you" : p.displayName)).join(" and ")}. At least two people are needed; ${botLevel} bots fill any remaining seats.`
-                : `Everyone is ready. ${botLevel[0].toUpperCase()}${botLevel.slice(1)} bots fill any remaining seats.`
-              : `${room?.host ?? "The host"} starts the game once everyone is ready. ${botLevel[0].toUpperCase()}${botLevel.slice(1)} bots fill any remaining seats.`}
+              ? "Start with 2 or more people. Open seats get " +
+                botLevel +
+                " bots."
+              : (room?.host ?? "The host") + " starts once everyone is ready."}
           </p>
+          {me?.displayName === "Guest" && !session?.user && (
+            <p className="ca-help">
+              Enter your name and tap Update name to get ready.
+            </p>
+          )}
           <div className="waiting-actions">
             <button
               className="button secondary"
@@ -212,7 +286,12 @@ export default function WaitingRoom() {
             <button
               className={`button ${me?.ready ? "secondary" : "primary"} ready-toggle`}
               aria-pressed={me?.ready === true}
-              disabled={!connection.connected || !me}
+              disabled={
+                !connection.connected ||
+                !me ||
+                (!!name.trim() && name.trim() !== me.displayName) ||
+                (!session?.user && me?.displayName === "Guest")
+              }
               onClick={() =>
                 socket.emit("room:set_ready", {
                   roomId: id,
@@ -243,12 +322,15 @@ export default function WaitingRoom() {
             )}
           </div>
         </section>
-        <InvitePanel
-          roomId={id}
-          gameName={gameName}
-          myName={me?.displayName ?? name}
-          canSend={invites?.channels ?? []}
-        />
+        <details className="ca-more">
+          <summary>More invite options</summary>
+          <InvitePanel
+            roomId={id}
+            gameName={gameName}
+            myName={me?.displayName ?? name}
+            canSend={invites?.channels ?? []}
+          />
+        </details>
       </div>
     </div>
   );

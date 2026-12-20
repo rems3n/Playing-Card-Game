@@ -35,8 +35,16 @@ export default function GamePage() {
 
     // Re-join on (re)connect
     socket.on("connect", joinGame);
+    // iOS can suspend the socket and timers while the phone is locked.
+    function resume() {
+      if (document.hidden) return;
+      if (socket.connected) joinGame();
+      else if (!socket.active) socket.connect();
+    }
+    document.addEventListener("visibilitychange", resume);
 
     return () => {
+      document.removeEventListener("visibilitychange", resume);
       socket.off("connect", joinGame);
       if (socket.connected) socket.emit("game:leave", { gameId: params.id });
     };

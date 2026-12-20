@@ -64,7 +64,11 @@ export async function POST(request: Request) {
     return Response.json(
       response.ok
         ? result
-        : { error: result.error ?? "Unable to start a player session" },
+        : {
+            error: result.error ?? "Unable to start a player session",
+            expiredGuest:
+              !session?.user?.email && !!body.token && response.status === 401,
+          },
       { status: response.status, headers: { "Cache-Control": "no-store" } },
     );
   } catch {

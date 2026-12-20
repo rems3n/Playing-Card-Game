@@ -1,8 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { redis } from "../config/redis.js";
-import { AIDifficulty, GameType, type GameConfig } from "@card-game/shared-types";
+import {
+  AIDifficulty,
+  GameType,
+  type GameConfig,
+} from "@card-game/shared-types";
 
 export interface RoomPlayer {
+  position?: number;
   id: string;
   socketId: string;
   userId: string | null;
@@ -88,19 +93,22 @@ export class RoomService {
     };
     const allowed = seats[gameType];
     if (!allowed) throw new Error("Choose a game from the list");
-    const maxPlayers = config.maxPlayers ?? (allowed.includes(4) ? 4 : allowed[0]);
+    const maxPlayers =
+      config.maxPlayers ?? (allowed.includes(4) ? 4 : allowed[0]);
     if (!Number.isInteger(maxPlayers) || !allowed.includes(maxPlayers))
       throw new Error("Invalid player count");
     // The score a game ends at, where it ends on a score at all.
     const defaults: Partial<Record<GameType, number>> = {
-      [GameType.FortyFives]: 45,
+      [GameType.FortyFives]: 120,
       [GameType.Hearts]: 100,
       [GameType.Spades]: 500,
       [GameType.Rummy]: 100,
     };
     const fortyFives = gameType === GameType.FortyFives;
     const targetScore =
-      gameType === GameType.SevenSix ? 0 : (config.targetScore ?? defaults[gameType] ?? 0);
+      gameType === GameType.SevenSix
+        ? 0
+        : (config.targetScore ?? defaults[gameType] ?? 0);
     if (
       !Number.isInteger(targetScore) ||
       targetScore < 0 ||

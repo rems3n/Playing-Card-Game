@@ -1,3 +1,4 @@
+import { attachTableChat } from "./tableChat.js";
 import { v4 as uuidv4 } from "uuid";
 import { Server, Socket } from "socket.io";
 import type {
@@ -354,7 +355,7 @@ export function setupGameHandlers(
 
     // ── Cancel matchmaking ──
     socket.on("matchmaking:cancel", async () => {
-      await matchmakingService.leaveAllQueues(socket.id);
+      await matchmakingService.leaveAllQueues(socket.id).catch(console.error);
 
       // Also decline any pending matches
       for (const [matchId, pending] of pendingMatches) {
@@ -366,7 +367,13 @@ export function setupGameHandlers(
 
     const loadRoom = async (id: string) => {
       const room = await rooms.load(id);
-      if (room) rooms.reconcile(room, (sid) => io.sockets.sockets.has(sid));
+      if (room) {
+        if (room.gameType === GameType.FortyFives)
+          room.players.forEach((p, i) => {
+            p.position ??= i;
+          });
+        rooms.reconcile(room, (sid) => io.sockets.sockets.has(sid));
+      }
       return room;
     };
     const roomError = (err: unknown) =>
@@ -416,7 +423,17 @@ export function setupGameHandlers(
               ready: existing.ready === true,
               disconnectedAt: undefined,
             });
-          } else room.players.push(participant());
+          } else {
+            const position = Array.from(
+              { length: room.maxPlayers },
+              (_, i) => i,
+            ).find((i) => !room.players.some((p) => p.position === i));
+            room.players.push(
+              room.gameType === GameType.FortyFives
+                ? { ...participant(), position }
+                : participant(),
+            );
+          }
           socket.data.waitingRoomId = room.id;
           await socket.join(`room:${room.id}`);
           await rooms.save(room);
@@ -438,6 +455,38 @@ export function setupGameHandlers(
             room.hostId = room.players[0]?.id ?? "";
           await socket.leave(`room:${room.id}`);
           delete socket.data.waitingRoomId;
+          await rooms.save(room);
+          broadcastRoomState(io, room);
+        });
+      } catch (err) {
+        roomError(err);
+      }
+    });
+    socket.on("room:swap", async (data) => {
+      try {
+        await rooms.queue.run(String(data.roomId).toLowerCase(), async () => {
+          const room = await loadRoom(data.roomId);
+          if (
+            !room ||
+            room.gameId ||
+            room.gameType !== GameType.FortyFives ||
+            !room.players.some(
+              (p) => p.id === room.hostId && p.socketId === socket.id,
+            )
+          )
+            throw Error("Only the host can change teams.");
+          const a = room.players.find((p) => p.position === data.from),
+            b = room.players.find((p) => p.position === data.to);
+          if (
+            !a ||
+            !Number.isInteger(data.to) ||
+            data.to < 0 ||
+            data.to >= room.maxPlayers
+          )
+            throw Error("Choose a valid seat.");
+          a.position = data.to;
+          if (b) b.position = data.from;
+          for (const p of room.players) p.ready = false;
           await rooms.save(room);
           broadcastRoomState(io, room);
         });
@@ -472,7 +521,9 @@ export function setupGameHandlers(
           if (!room || room.gameId) return;
           if (room.hostId !== participantId)
             throw new Error("Only the host can free a seat");
-          const player = room.players[data.seatIndex];
+          const player = room.players.find(
+            (p, i) => (p.position ?? i) === data.seatIndex,
+          );
           if (!player) throw new Error("There is nobody in that seat");
           if (player.id === participantId)
             throw new Error("Leave the room to give up your own seat");
@@ -536,6 +587,7 @@ export function setupGameHandlers(
             );
           const gameId = gameService.createGame(room.gameType, room.config);
           try {
+            gameService.getRoomSync(gameId)!.roomCode = room.id;
             for (const player of room.players) {
               await gameService.joinGame(
                 gameId,
@@ -543,6 +595,7 @@ export function setupGameHandlers(
                 player.displayName,
                 player.userId ?? undefined,
                 player.id,
+                player.position,
               );
               await io.sockets.sockets.get(player.socketId)?.join(gameId);
             }
@@ -639,6 +692,14 @@ export function setupGameHandlers(
         return;
       }
       try {
+        const active = await gameService.getRoom(gameId);
+        if (
+          active?.gameType === GameType.FortyFives &&
+          (active.replaceAfter?.[seatIndex] ?? 0) > Date.now()
+        )
+          throw Error("Give them 30 seconds to rejoin.");
+        if (active?.engine.getState().phase === GamePhase.GameOver)
+          throw Error("This game has ended.");
         await gameService.replaceWithAI(gameId, seatIndex);
       } catch (err) {
         socket.emit("game:error", {
@@ -664,7 +725,10 @@ export function setupGameHandlers(
       const room = await gameService.getRoom(gameId);
       if (room) {
         const state = room.engine.getState();
-        if (room.aiPlayers.has(state.currentPlayerSeat)) {
+        if (
+          state.phase === GamePhase.Drawing ||
+          room.aiPlayers.has(state.currentPlayerSeat)
+        ) {
           await handleAITurns(io, gameService, gameId);
         }
       }
@@ -709,6 +773,7 @@ export function setupGameHandlers(
 
       // Start reconnect timer
       startDisconnectTimer(io, gameService, gameId, seat);
+      await broadcastStates(io, gameService, gameId);
     });
 
     // ── Call credentials for this table ──
@@ -817,25 +882,35 @@ export function setupGameHandlers(
 
     socket.on("game:deal_next", async ({ gameId, roundNumber }) => {
       try {
-        if ((await gameService.getSeatForSocket(gameId, socket.id)) === undefined)
+        if (
+          (await gameService.getSeatForSocket(gameId, socket.id)) === undefined
+        )
           throw new Error("You are not in this game");
         await gameService.dealNextRound(gameId, roundNumber);
         await broadcastStates(io, gameService, gameId);
         await handleAITurns(io, gameService, gameId);
       } catch (err: any) {
-        socket.emit("game:error", { code: "DEAL_FAILED", message: err.message });
+        socket.emit("game:error", {
+          code: "DEAL_FAILED",
+          message: err.message,
+        });
       }
     });
 
     socket.on("game:set_auto_deal", async ({ gameId, enabled }) => {
       try {
-        if ((await gameService.getSeatForSocket(gameId, socket.id)) === undefined)
+        if (
+          (await gameService.getSeatForSocket(gameId, socket.id)) === undefined
+        )
           throw new Error("You are not in this game");
         await gameService.setAutoDeal(gameId, enabled);
         await broadcastStates(io, gameService, gameId);
         await handleAITurns(io, gameService, gameId);
       } catch (err: any) {
-        socket.emit("game:error", { code: "AUTO_DEAL_FAILED", message: err.message });
+        socket.emit("game:error", {
+          code: "AUTO_DEAL_FAILED",
+          message: err.message,
+        });
       }
     });
 
@@ -876,6 +951,23 @@ export function setupGameHandlers(
         }
       } catch (err: any) {
         socket.emit("game:error", { code: "BID_FAILED", message: err.message });
+      }
+    });
+
+    socket.on("game:keep", async (data) => {
+      try {
+        const { gameId, roundNumber, cards } = data;
+        const seat = await gameService.getSeatForSocket(gameId, socket.id);
+        if (seat === undefined) throw Error("Rejoin your seat before drawing.");
+        await gameService.keepCards(gameId, seat, cards, roundNumber);
+        await broadcastStates(io, gameService, gameId);
+        await handleAITurns(io, gameService, gameId);
+      } catch (err) {
+        socket.emit("game:error", {
+          code: "KEEP_FAILED",
+          message:
+            err instanceof Error ? err.message : "Check the cards you kept.",
+        });
       }
     });
 
@@ -1052,7 +1144,13 @@ export function setupGameHandlers(
           return;
         }
 
-        await gameService.rummyLayOff(gameId, seat, data.card, data.ownerSeat, data.meldIndex);
+        await gameService.rummyLayOff(
+          gameId,
+          seat,
+          data.card,
+          data.ownerSeat,
+          data.meldIndex,
+        );
         await broadcastStates(io, gameService, gameId);
 
         // Check if round/game ended
@@ -1099,18 +1197,79 @@ export function setupGameHandlers(
       }
     });
 
-    // ── In-game chat ──
-    socket.on("chat:message", async (data) => {
-      const { gameId, text } = data;
-      const seat = await gameService.getSeatForSocket(gameId, socket.id);
-      if (seat === undefined) return;
+    attachTableChat(io, socket, gameService);
 
-      io.to(gameId).emit("chat:message", {
-        seatIndex: seat,
-        displayName,
-        text: typeof text === "string" ? text.trim().slice(0, 500) : "",
-        timestamp: Date.now(),
-      });
+    socket.on("game:rematch", async (data) => {
+      try {
+        const { gameId, ready } = data;
+        await rooms.queue.run("again:" + gameId, async () => {
+          const old = await gameService.getRoom(gameId);
+          const seat = await gameService.getSeatForSocket(gameId, socket.id);
+          if (
+            !old ||
+            seat === undefined ||
+            old.gameType !== GameType.FortyFives ||
+            old.engine.getState().phase !== GamePhase.GameOver ||
+            typeof ready !== "boolean"
+          )
+            throw Error("Finish the game before requesting a rematch.");
+          if (old.nextGameId) return broadcastStates(io, gameService, gameId);
+          const votes = new Set(old.rematchSeats ?? []);
+          if (ready) votes.add(seat);
+          else votes.delete(seat);
+          old.rematchSeats = [...votes];
+          const humans = [...old.playerSockets];
+          if (
+            humans.every(
+              ([i, sid]) =>
+                votes.has(i) &&
+                io.sockets.sockets.has(sid) &&
+                old.engine.getState().players[i].isConnected,
+            )
+          ) {
+            const config = old.engine.getState().config;
+            const next = gameService.createGame(old.gameType, config);
+            const fresh = gameService.getRoomSync(next)!;
+            fresh.roomCode = old.roomCode;
+            try {
+              for (const [i, sid] of humans) {
+                const p = old.engine.getState().players[i];
+                await gameService.joinGame(
+                  next,
+                  sid,
+                  p.displayName,
+                  p.userId ?? undefined,
+                  old.participants.get(i),
+                  i,
+                );
+              }
+              await gameService.fillWithAI(
+                next,
+                config.aiDifficulty ?? AIDifficulty.Intermediate,
+              );
+              await gameService.startGame(next);
+              if (old.roomCode) {
+                const room = await rooms.load(old.roomCode);
+                if (room?.gameId === gameId) {
+                  room.gameId = next;
+                  await rooms.save(room);
+                }
+              }
+              old.nextGameId = next;
+            } catch (err) {
+              await gameService.removeGame(next);
+              throw err;
+            }
+          }
+          await gameService.saveRoom(gameId);
+          await broadcastStates(io, gameService, gameId);
+        });
+      } catch {
+        socket.emit("game:error", {
+          code: "REMATCH_FAILED",
+          message: "Could not start a rematch. Please try again.",
+        });
+      }
     });
 
     // ── Disconnect ──
@@ -1129,11 +1288,10 @@ export function setupGameHandlers(
       }
 
       // Clean up matchmaking
-      await matchmakingService.leaveAllQueues(socket.id);
+      await matchmakingService.leaveAllQueues(socket.id).catch(console.error);
 
       // Handle mid-game disconnect — start reconnect timer
-      const gameInfo = gameService.findGameBySocket(socket.id);
-      if (gameInfo) {
+      for (const gameInfo of gameService.gamesForSocket(socket.id)) {
         const { gameId, seat } = gameInfo;
         gameService.handlePlayerDisconnect(gameId, socket.id);
 
@@ -1143,6 +1301,7 @@ export function setupGameHandlers(
         });
 
         startDisconnectTimer(io, gameService, gameId, seat);
+        await broadcastStates(io, gameService, gameId);
       }
 
       const roomId = socket.data.waitingRoomId;
@@ -1180,14 +1339,16 @@ function toRoomState(room: FamilyRoom, socketId: string): WaitingRoomState {
     roomId: room.id,
     gameType: room.gameType,
     host: room.players.find((p) => p.id === room.hostId)?.displayName ?? "Host",
-    mySeat: room.players.findIndex((player) => player.socketId === socketId),
+    mySeat:
+      room.players.find((player) => player.socketId === socketId)?.position ??
+      room.players.findIndex((player) => player.socketId === socketId),
     players: room.players.map((p, i) => ({
       displayName: p.displayName,
       avatarUrl: null,
       isHost: p.id === room.hostId,
       connected: p.connected,
       ready: p.ready === true,
-      seatIndex: i,
+      seatIndex: p.position ?? i,
     })),
     maxPlayers: room.maxPlayers,
     fillWithAI: room.players.length < room.maxPlayers,

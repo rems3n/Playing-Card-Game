@@ -6,14 +6,14 @@ import { RulesModal } from "@/components/RulesModal";
 const GAMES = [
   {
     type: "forty-fives" as const,
-    title: "45s",
+    title: "Auction 45s",
     tagline: "Bid for trump, then take the tricks",
     players: "2, 4 or 6 players",
     difficulty: "Bidding and partnerships",
     color: "var(--accent-green)",
     icon: "45",
     summary:
-      "Bid 15, 20, 25 or 30 for the right to name trump. Each trick is worth 5 and the highest trump another 5. The 5 of trump is the highest card, then the jack, then the ace of hearts. First side to 45 wins.",
+      "Bid 15, 20, 25 or 30 for the right to name trump. Each trick is worth 5 and the highest trump another 5. The 5 of trump is the highest card, then the jack, then the ace of hearts. The bidder takes the kitty after naming trump. Everyone can discard and draw back to five. First to 120 wins.",
   },
   {
     type: "seven-six" as const,
@@ -62,9 +62,9 @@ const GAMES = [
 ];
 
 export default function RulesPage() {
-  const [activeGame, setActiveGame] = useState<"seven-six" | "forty-fives" | "hearts" | "spades" | "rummy" | null>(
-    null,
-  );
+  const [activeGame, setActiveGame] = useState<
+    "seven-six" | "forty-fives" | "hearts" | "spades" | "rummy" | null
+  >(null);
 
   return (
     <div className="max-w-3xl mx-auto px-6 py-12">

@@ -47,7 +47,10 @@ export function trumpOrder(trump: Suit): Card[] {
   // The ace of trump sits below the ace of hearts, except in hearts where they
   // are the same card and it has already been counted.
   if (trump !== Suit.Hearts) order.push({ rank: Rank.Ace, suit: trump });
-  order.push({ rank: Rank.King, suit: trump }, { rank: Rank.Queen, suit: trump });
+  order.push(
+    { rank: Rank.King, suit: trump },
+    { rank: Rank.Queen, suit: trump },
+  );
   const numerals = [
     Rank.Ten,
     Rank.Nine,
@@ -78,7 +81,8 @@ export function plainOrder(suit: Suit): Card[] {
     Rank.Two,
   ];
   if (isRed(suit)) {
-    const order: Card[] = suit === Suit.Hearts ? [] : [{ rank: Rank.Ace, suit }];
+    const order: Card[] =
+      suit === Suit.Hearts ? [] : [{ rank: Rank.Ace, suit }];
     for (const rank of high) order.push({ rank, suit });
     for (const rank of numerals) order.push({ rank, suit });
     return order;
@@ -97,10 +101,12 @@ const cardKey = (card: Card) => `${card.rank}${card.suit}`;
  * a plain card that is not of the led suit cannot win at all, which the caller
  * decides by comparing only cards that are trump or of the led suit.
  */
-export function strength(card: Card, trump: Suit): number {
+export function strength(card: Card, trump: Suit, auction120 = false): number {
   const trumps = trumpOrder(trump);
   const inTrump = trumps.findIndex((other) => cardKey(other) === cardKey(card));
   if (inTrump >= 0) return 1000 - inTrump;
+  if (auction120 && card.suit === Suit.Diamonds && card.rank === Rank.Ace)
+    return 80;
   const plain = plainOrder(card.suit);
   const index = plain.findIndex((other) => cardKey(other) === cardKey(card));
   return 100 - (index < 0 ? plain.length : index);
@@ -110,6 +116,7 @@ export function strength(card: Card, trump: Suit): number {
 export function isTopTrump(card: Card, trump: Suit): boolean {
   return (
     isAceOfHearts(card) ||
-    (card.suit === trump && (card.rank === Rank.Five || card.rank === Rank.Jack))
+    (card.suit === trump &&
+      (card.rank === Rank.Five || card.rank === Rank.Jack))
   );
 }

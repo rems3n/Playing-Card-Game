@@ -1,22 +1,15 @@
 # CardArena
 
-Chess.com-inspired web and mobile platform for playing card games online.
+[Play Auction 45s on Railway](https://cardarena-web-production.up.railway.app) · [Rules and mobile controls](docs/FORTY-FIVES.md)
 
-**Live at: [cardarena.vercel.app](https://cardarena.vercel.app)**
+Open a private table or practice with bots. New 45s tables play to 120 with a three-card kitty and discard/draw. Use the same browser for guest reconnects. The mobile experience is the responsive web app.
 
-Redevelopment is underway for **7/6 and 45s**. The new hosting target is Railway
-for both web and server; the live website has not been migrated. See the
-[redevelopment backlog](docs/REDEVELOPMENT.md), the
-[Railway deployment guide](docs/RAILWAY.md), the [QA and defect review](docs/FAMILY-GAME-QA.md)
-the [live audio and video notes](docs/MEDIA.md), the
-[invitation notes](docs/INVITES.md) and the
-[45s rules and ranking](docs/FORTY-FIVES.md). Identity, reconnects, durable rooms,
-score storage, and the responsive redesign remain release blockers.
+Deployment notes are in the [Railway guide](docs/RAILWAY.md). See [calls](docs/MEDIA.md) and [invitations](docs/INVITES.md) for optional integrations.
 
 ## Existing features (being rebuilt)
 
 - **Family Games** — Seven-Six and Auction 45s are selectable; Hearts, Spades, and Rummy engines are also present
-- **AI Opponents** — Beginner and Casual in the web selector; stronger calibrated levels are future work
+- **AI Opponents** — Beginner, Medium and Expert
 - **Google Sign-In** — OAuth authentication with editable profiles (username, avatar, display name)
 - **Glicko-2 Ratings** — Per-game-type ratings with pairwise decomposition for multiplayer
 - **Leaderboard** — Ranked players by rating for each game

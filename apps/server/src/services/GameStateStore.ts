@@ -18,6 +18,11 @@ export interface TrickReview {
 }
 
 export interface SerializedGame {
+  roomCode?: string;
+  nextGameId?: string;
+  rematchSeats?: number[];
+  replaceAfter?: Record<number, number>;
+
   autoDeal?: boolean;
   trickReview?: TrickReview;
   participants?: Array<[number, string]>;

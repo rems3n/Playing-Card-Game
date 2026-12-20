@@ -12,6 +12,7 @@ import {
 import { useSocket } from "@/hooks/useSocket";
 import { useGameStore } from "@card-game/shared-store";
 import { useConnection } from "../ConnectionProvider";
+import { AuctionTable } from "./AuctionTable";
 import { BiddingPanel } from "./BiddingPanel";
 import { RulesModal } from "../RulesModal";
 import { ChatPanel } from "./ChatPanel";
@@ -221,6 +222,27 @@ function FamilyTable() {
           Back to games
         </Link>
       </div>
+    );
+  if (
+    state.gameType === GameType.FortyFives &&
+    state.config.targetScore === 120
+  )
+    return (
+      <AuctionTable
+        key={state.gameId}
+        state={state}
+        saved={saveStatus}
+        call={
+          mediaConfig?.enabled ? (
+            <MediaPanel
+              media={media}
+              currentPlayerSeat={state.currentPlayerSeat}
+              open={callOpen}
+              onOpenChange={setCallOpen}
+            />
+          ) : null
+        }
+      />
     );
   const reviewing = state.phase === GamePhase.TrickResolution;
   const roundOver = state.phase === GamePhase.RoundScoring;
@@ -786,7 +808,7 @@ familyGame && !done && (
           </button>
         </section>
       </Dialog>
-      <RulesModal
+      <RulesModal classic
         gameType={state.gameType as "seven-six" | "forty-fives"}
         open={rules}
         onClose={() => setRules(false)}

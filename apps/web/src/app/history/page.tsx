@@ -7,6 +7,7 @@ interface Result {
   id: string;
   gameType: string;
   myScore: number;
+  winnerSeat?: number | null;
   mySeat: number;
   finalScores: number[];
   completedAt: string;
@@ -53,8 +54,7 @@ export default function HistoryPage() {
       <h1>Your games</h1>
       <p className="history-description">
         Completed games and the final scores. Guest history belongs to this
-        browser’s player session; sign in before playing to keep future games
-        with your account.
+        browser’s player session.
       </p>
       {error && (
         <div className="notice error" role="alert">
@@ -78,15 +78,23 @@ export default function HistoryPage() {
             const best = ["hearts", "rummy"].includes(game.gameType)
               ? Math.min(...game.finalScores)
               : Math.max(...game.finalScores);
-            const won = game.myScore === best;
+            const won =
+              game.gameType === "forty-fives" && game.winnerSeat != null
+                ? game.winnerSeat >= 0 &&
+                  game.mySeat % 2 === game.winnerSeat % 2
+                : game.myScore === best;
             return (
               <details className="panel history-game" key={game.id}>
                 <summary>
                   <span>
                     <strong>
-                      {{ "seven-six": "Seven-Six", "forty-fives": "45s", hearts: "Hearts", spades: "Spades", rummy: "Rummy" }[
-                        game.gameType
-                      ] ?? game.gameType}
+                      {{
+                        "seven-six": "Seven-Six",
+                        "forty-fives": "45s",
+                        hearts: "Hearts",
+                        spades: "Spades",
+                        rummy: "Rummy",
+                      }[game.gameType] ?? game.gameType}
                     </strong>
                     <small>
                       {new Date(game.completedAt).toLocaleDateString(
@@ -109,7 +117,8 @@ export default function HistoryPage() {
                           {p.displayName}
                           {p.seatPosition === game.mySeat ? " (you)" : ""}
                           {p.isAi ? " · Bot" : ""}
-                          {game.gameType === "forty-fives" || game.gameType === "spades"
+                          {game.gameType === "forty-fives" ||
+                          game.gameType === "spades"
                             ? ` · Team ${(p.seatPosition % 2) + 1}`
                             : ""}
                         </span>

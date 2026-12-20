@@ -89,7 +89,10 @@ function fixture(options: { invites?: InviteService } = {}) {
     return client;
   }
   /** Everyone says they are ready. The host cannot start before that. */
-  async function allReady(roomId: string, ...players: ReturnType<typeof connect>[]) {
+  async function allReady(
+    roomId: string,
+    ...players: ReturnType<typeof connect>[]
+  ) {
     for (const player of players)
       await player.send("room:set_ready", { roomId, ready: true });
   }
@@ -205,9 +208,36 @@ describe("waiting room regressions", () => {
     expect(stranger.last("game:error").code).toBe("NOT_IN_GAME");
     expect((await service.getRoom(gameId))!.aiPlayers.size).toBe(0);
     await stranger.send("game:deal_next", { gameId, roundNumber: 0 });
-    expect(stranger.last("game:error").message).toBe("You are not in this game");
+    expect(stranger.last("game:error").message).toBe(
+      "You are not in this game",
+    );
     await stranger.send("game:set_auto_deal", { gameId, enabled: true });
-    expect(stranger.last("game:error").message).toBe("You are not in this game");
+    expect(stranger.last("game:error").message).toBe(
+      "You are not in this game",
+    );
     expect((await service.getRoom(gameId))!.autoDeal).toBe(false);
   });
+});
+
+it("only lets the 45s host rearrange partners and honors empty seats when dealing", async () => {
+  const { connect, service, allReady } = fixture();
+  const host = connect("host"),
+    guest = connect("guest");
+  await host.send("room:create", { gameType: GameType.FortyFives });
+  const { roomId } = host.last("room:created");
+  await guest.send("room:join", { roomId });
+  await allReady(roomId, host, guest);
+  await guest.send("room:swap", { roomId, from: 1, to: 2 });
+  expect(guest.last("room:error").message).toContain("Only the host");
+  await host.send("room:swap", { roomId, from: 1, to: 2 });
+  const state: WaitingRoomState = guest.last("room:update");
+  expect(state.mySeat).toBe(2);
+  expect(state.players.every((p) => !p.ready)).toBe(true);
+  await allReady(roomId, host, guest);
+  await host.send("room:start", { roomId });
+  const { gameId } = host.last("room:started");
+  expect(await service.getSeatForSocket(gameId, guest.id)).toBe(2);
+  expect(
+    service.getRoomSync(gameId)?.engine.getState().config.targetScore,
+  ).toBe(120);
 });

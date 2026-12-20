@@ -43,6 +43,7 @@ export enum GamePhase {
   Dealing = "dealing",
   Passing = "passing",
   Bidding = "bidding",
+  Drawing = "drawing",
   Playing = "playing",
   TrickResolution = "trick_resolution",
   RoundScoring = "round_scoring",
@@ -167,6 +168,17 @@ export interface VisibleGameState {
   autoDeal?: boolean;
   // Bidding options are supplied by the authoritative engine.
   legalTrumpCalls?: Array<Suit | "pass">;
+  keptSeats?: number[];
+  myKeep?: Card[];
+  kitty?: Card[];
+  minKeep?: number;
+  winnerSeat?: number;
+  highTrumpSeat?: number;
+  highTrumpCard?: Card;
+  rematchSeats?: number[];
+  nextGameId?: string;
+  replaceAfter?: Record<number, number>;
+  serverTime?: number;
   // Forty-Fives: the auction, and who won it.
   legalBids?: number[];
   declarerSeat?: number;
@@ -212,6 +224,7 @@ export enum GameEventType {
   DealStarted = "deal_started",
   CardsDealt = "cards_dealt",
   PassCards = "pass_cards",
+  CardsKept = "cards_kept",
   BidPlaced = "bid_placed",
   CardPlayed = "card_played",
   TrickCompleted = "trick_completed",

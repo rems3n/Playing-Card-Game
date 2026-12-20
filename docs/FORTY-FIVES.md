@@ -1,115 +1,23 @@
-# Auction Forty-Fives
+# Auction 45s
 
-The app plays **Auction 45s**. The engine is
-`packages/game-engine/src/games/forty-fives/FortyFivesEngine.ts`, the card
-ranking is `packages/game-engine/src/games/forty-fives/ranking.ts`, and the bot
-is `packages/ai/src/games/FortyFivesAI.ts`.
+The [Railway preview](https://cardarena-web-production.up.railway.app) uses Auction 45s to 120. Choose a private table with 2, 4 or 6 seats or practice against bots. No account is required. Open invites in the browser you intend to play in. Keep using that browser to return to a guest seat.
 
-Forty-Fives has regional variants — Irish, Nova Scotian and Auction all differ.
-This document records the variant that is implemented, so the differences from
-the version anyone remembers stay a decision rather than a surprise.
+## House rules
 
-## The variant implemented
+Based on [Merrimack Valley play](https://fortyfives.net/rules). Rules vary by family. Four and six play in two alternating teams. Two play head to head. The host can tap two seat numbers before the game starts to set partners. A swap clears ready votes.
 
-| | This implementation |
-| --- | --- |
-| Deck | 52 cards, 2 through A |
-| Hand | 5 cards each |
-| Players | 2, 4 or 6. Four and six play in two teams, alternating seats. Two players are each their own side. |
-| Trump chosen by | Bidding: 15, 20, 25 or 30. No turned-up card. |
-| Highest trump | 5 of trump |
-| Second | Jack of trump |
-| Third | Ace of hearts — trump in every suit |
-| Rest of trump | Depends on the colour of trump — see below |
-| Plain suits | Depends on the colour of the suit — see below |
-| Trick value | 5 points |
-| Bonus | 5 points for the highest trump played in the hand |
-| Hand total | 30 points (25 in tricks + 5 bonus) |
-| Target | 45 |
-| Reneging | Allowed for the top three trumps under conditions — see below |
+1. Deal five each and set aside a face-down three-card kitty. Bid once clockwise from left of dealer. Pass or raise to 15, 20, 25 or 30. The dealer takes 15 if everyone else passes. No matching a bid or double score for 30.
+2. The bidder names trump before looking at the kitty. The bidder chooses from eight cards and everyone else chooses from five. Tap the cards to **keep**. A check means keep, a plus marks the kitty, and a gold line marks trump. Confirm one to five cards. With six seats keep at least two so a single deck always covers all draws. The server deals replacements clockwise from left of dealer once all choices are final.
+3. The bidder leads. Follow a plain suit or play trump. When void play anything. Follow a trump lead if possible, unless every trump held is among the top three and outranks the lead. The ace of hearts always counts as trump. Highest trump wins, otherwise the highest card in the led suit wins. Winner leads next.
+4. Top trumps are 5, J, A♥, the suit ace if different, K and Q, then the other numerals. Plain suits start K, Q, J. A plain black ace ranks below J and above 2. The plain diamond ace ranks last. Red numbers run high to low and black low to high.
+5. Each trick earns five and highest trump played earns five more. If no trump appears there is no bonus. A side that misses its bid loses the bid instead of scoring. First to 120 wins. If both cross on one hand the bidding side wins. Deal passes clockwise.
 
-Not implemented: going alone, the 30 "jink" bid requiring all five tricks as a
-distinct scoring case (30 is a legal bid, but it scores like any other bid),
-robbing the pack, and house penalties for an illegal renege — an illegal renege
-is simply rejected as an illegal move.
+## During a match
 
-## The auction
+Open the menu to check teams, review the last trick, read rules or toggle automatic dealing for everyone. Select a card and confirm to play. After a disconnect, allow 30 seconds before choosing a permanent replacement bot. A rematch needs every remaining human to opt in.
 
-The player to the dealer's left bids first, and bidding goes once round the
-table.
+Only seated players can fetch table chat. Messages are temporary. Up to 60 messages and 12 voice notes are available, with a four-hour history window. Notes use mono 12 kHz PCM and are limited to 20 seconds. Give microphone access only to record. Preview or cancel before sending. Audio is fetched on demand.
 
-- Legal bids are 15, 20, 25 and 30, or pass.
-- Each bid must beat the standing bid. **The dealer may match it instead**, and
-  takes the contract when they do.
-- If everyone else passes, the dealer must bid — pass is not offered.
-- The winner of the auction names trump and leads the first trick. Nobody else
-  can name trump, and no further bids are accepted once the auction closes.
+## Compatibility
 
-`getLegalBids(seat)` returns exactly what that seat may do at that moment,
-including the pass, and the web bidding panel renders only those options. It
-returns an empty array once the auction is over.
-
-## The ranking, in full
-
-Two rules do all the work: the **5, the jack and the ace of hearts are the top
-three trumps in that order, in every suit**, and everything else follows
-**"highest in red, lowest in black"** — in a red suit the numerals run high to
-low as you expect, and in a black suit they run the other way, so the 2 is the
-highest numeral and the 10 the lowest.
-
-**Trump, when trump is hearts**
-5♥, J♥, A♥, K♥, Q♥, 10♥, 9♥, 8♥, 7♥, 6♥, 4♥, 3♥, 2♥
-
-**Trump, when trump is diamonds**
-5♦, J♦, A♥, A♦, K♦, Q♦, 10♦, 9♦, 8♦, 7♦, 6♦, 4♦, 3♦, 2♦
-
-**Trump, when trump is clubs**
-5♣, J♣, A♥, A♣, K♣, Q♣, 2♣, 3♣, 4♣, 6♣, 7♣, 8♣, 9♣, 10♣
-
-**Trump, when trump is spades**
-5♠, J♠, A♥, A♠, K♠, Q♠, 2♠, 3♠, 4♠, 6♠, 7♠, 8♠, 9♠, 10♠
-
-**A plain red suit** (hearts when not trump has no ace — it is trump)
-A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2
-
-**A plain black suit**
-K, Q, J, A, 2, 3, 4, 5, 6, 7, 8, 9, 10
-
-Card strength is therefore not a function of rank alone, nor of rank plus "is it
-trump": it depends on the **colour** of the suit, and one specific card (A♥)
-changes suit depending on what trump is. `ranking.ts` builds the orders from the
-two rules above rather than hard-coding four tables, so the rules stay visible;
-`FortyFivesRules.test.ts` checks the result against the tables in this document,
-transcribed independently.
-
-## Reneging
-
-A player holding one of the top three trumps (5 of trump, jack of trump, A♥) may
-decline to follow when **trump is led**, keeping the card back — unless the card
-led is *higher* than the one they hold, in which case they must play it. A
-player holding no top-three trump follows suit normally, and nobody may hold a
-card back when a plain suit is led.
-
-This lives in `isLegalMove`. The one card that can never be held back is the 5
-of trump, since nothing outranks it.
-
-## Scoring a hand
-
-Each trick is worth 5 points, and the side that played the highest trump in the
-whole hand takes another 5 — so 30 points are on the table every hand. A side
-that bid and fell short of its bid **loses the amount bid** instead of scoring;
-the other side always scores what it took. First side to 45 wins. If both sides
-cross 45 on the same hand, the side that bid is counted out first.
-
-## Tests
-
-- `packages/game-engine/src/__tests__/FortyFivesRules.test.ts` — 32 tests: the
-  ranking tables, the ace of hearts, 2♣ beating 10♣, following suit, six
-  reneging cases, trick winners, the whole auction including the dealer's hold
-  and the stuck dealer, seat-count validation, and scoring.
-- `packages/game-engine/src/__tests__/FortyFivesSimulation.test.ts` — 60 tests:
-  seeded complete games at 2, 4 and 6 seats, checking every trick winner and
-  every hand score against an independent calculation, plus serialize/restore
-  equality.
-- `apps/server/src/__tests__/` — the auction, trick presentation, next-hand
-  control and a full mixed human/bot game through the real socket handlers.
+The web app and private-room default select 120. Previously saved games at other targets retain their old no-draw auction and ranking. Run the server as a single replica. The active engine and timers run in memory with Redis snapshots for recovery. Postgres stores completed results.

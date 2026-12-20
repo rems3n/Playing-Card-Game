@@ -15,12 +15,7 @@ import { GameEngine } from "../../core/GameEngine.js";
 import { StateMachine, type PhaseTransition } from "../../core/StateMachine.js";
 import { cardInArray, sortCards } from "../../core/Card.js";
 import { createStandardDeck, dealCards, shuffleDeck } from "../../core/Deck.js";
-import {
-  effectiveSuit,
-  isTopTrump,
-  isTrump,
-  strength,
-} from "./ranking.js";
+import { effectiveSuit, isTopTrump, isTrump, strength } from "./ranking.js";
 
 /** A pass, stored in the bids array where a number would otherwise go. */
 export const PASS = -1;
@@ -39,11 +34,21 @@ export const SEATS = [2, 4, 6] as const;
  * Deal five each, bid in fives from 15 to 30, and the highest bidder names
  * trump and leads. Each trick is worth 5 and the highest trump played is worth
  * another 5, so 30 points are on the table. A side that bid and fell short
- * loses its bid instead of scoring. First to 45 wins.
+ * loses its bid instead of scoring. New 120-point tables draw after the auction.
  *
  * docs/FORTY-FIVES.md records the ranking and the variants this does not play.
  */
 export class FortyFivesEngine extends GameEngine {
+  // Keep old 45-point snapshots playable without changing their rules mid-game.
+  private get auction120() {
+    return this.state.config.targetScore === 120;
+  }
+  private stock: Card[] = [];
+  private kitty: Card[] = [];
+  private keeps: Record<number, Card[]> = {};
+  private get minKeep() {
+    return this.state.players.length === 6 ? 2 : 1;
+  }
   private dealerSeat = 0;
   /** Seat that won the auction; -1 until the bidding ends. */
   private declarer = -1;
@@ -101,6 +106,8 @@ export class FortyFivesEngine extends GameEngine {
       { from: GamePhase.Waiting, to: GamePhase.Dealing },
       { from: GamePhase.Dealing, to: GamePhase.Bidding },
       { from: GamePhase.Bidding, to: GamePhase.Playing },
+      { from: GamePhase.Bidding, to: GamePhase.Drawing },
+      { from: GamePhase.Drawing, to: GamePhase.Playing },
       { from: GamePhase.Playing, to: GamePhase.TrickResolution },
       { from: GamePhase.TrickResolution, to: GamePhase.Playing },
       { from: GamePhase.TrickResolution, to: GamePhase.RoundScoring },
@@ -149,13 +156,18 @@ export class FortyFivesEngine extends GameEngine {
     this.state.roundScores = new Array(seats).fill(0);
     this.state.bids = new Array(seats).fill(null);
     this.state.trumpSuit = undefined;
+    this.state.playedCards = [];
     this.declarer = -1;
     this.contract = 0;
     this.highTrumpSeat = -1;
     this.highTrumpStrength = -1;
     this.state.dealerSeat = this.dealerSeat;
 
-    const hands = dealCards(shuffleDeck(createStandardDeck()), seats, HAND_SIZE);
+    const deck = shuffleDeck(createStandardDeck());
+    const hands = dealCards(deck, seats, HAND_SIZE);
+    this.keeps = {};
+    this.kitty = this.auction120 ? deck.slice(seats * 5, seats * 5 + 3) : [];
+    this.stock = this.auction120 ? deck.slice(seats * 5 + 3) : [];
     for (let i = 0; i < seats; i++) {
       this.state.players[i].hand = sortCards(hands[i]);
       this.state.players[i].tricksWon = 0;
@@ -181,7 +193,7 @@ export class FortyFivesEngine extends GameEngine {
 
   /**
    * What this seat may bid now. A bid must beat the standing one, except that
-   * the dealer may hold it at the same level, and if it comes round to the
+   * in older games the dealer may hold it at the same level, and if it comes round to the
    * dealer with nobody having bid, the dealer must take the minimum.
    */
   getLegalBids(seatIndex: number): number[] {
@@ -192,8 +204,15 @@ export class FortyFivesEngine extends GameEngine {
     if (seatIndex !== this.state.currentPlayerSeat) return [];
     const standing = this.highestBid();
     const isDealer = seatIndex === this.dealerSeat;
+    if (
+      this.auction120 &&
+      isDealer &&
+      standing === 0 &&
+      this.everyoneElsePassed()
+    )
+      return [15];
     const bids = LEGAL_BIDS.filter((bid) =>
-      isDealer ? bid >= standing : bid > standing,
+      isDealer && !this.auction120 ? bid >= standing : bid > standing,
     );
     // The dealer cannot pass a hand out; everyone else may pass.
     const stuck = isDealer && standing === 0 && this.everyoneElsePassed();
@@ -257,6 +276,47 @@ export class FortyFivesEngine extends GameEngine {
       throw new Error("Name a suit for trump");
     this.state.trumpSuit = suit as Suit;
     this.addEvent(GameEventType.BidPlaced, seatIndex, { trump: suit });
+    if (this.auction120) {
+      this.state.players[seatIndex].hand.push(...this.kitty);
+      this.setPhase(GamePhase.Drawing);
+    } else this.beginPlaying();
+  }
+
+  keep(seat: number, cards: Card[], round: number) {
+    const state = this.state,
+      player = state.players[seat];
+    if (
+      !player ||
+      state.phase !== GamePhase.Drawing ||
+      round !== state.roundNumber ||
+      this.keeps[seat]
+    )
+      throw Error("This draw is closed.");
+    if (
+      !Array.isArray(cards) ||
+      cards.length < this.minKeep ||
+      cards.length > 5
+    )
+      throw Error("Choose " + this.minKeep + " to 5 cards to keep.");
+    const kept = player.hand.filter((c) =>
+      cards.some((k) => k?.rank === c.rank && k.suit === c.suit),
+    );
+    if (kept.length !== cards.length)
+      throw Error("Choose distinct cards from your own hand.");
+    this.keeps[seat] = kept;
+    this.addEvent(GameEventType.CardsKept, seat, {});
+    if (Object.keys(this.keeps).length !== state.players.length) return;
+    for (let i = 1; i <= state.players.length; i++) {
+      const p = state.players[(this.dealerSeat + i) % state.players.length],
+        chosen = this.keeps[p.seatIndex];
+      p.hand = sortCards([
+        ...chosen,
+        ...this.stock.splice(0, 5 - chosen.length),
+      ]);
+    }
+    this.stock = [];
+    this.kitty = [];
+    this.keeps = {};
     this.beginPlaying();
   }
 
@@ -291,7 +351,7 @@ export class FortyFivesEngine extends GameEngine {
 
     // Playing off-suit while holding the led suit is only allowed when every
     // card of that suit still in hand is a top trump the player may renege.
-    if (ledSuit !== trump) return false;
+    if (ledSuit !== trump) return this.auction120 && isTrump(card, trump);
     const ledStrength = strength(led, trump);
     return followers.every(
       (c) => isTopTrump(c, trump) && strength(c, trump) > ledStrength,
@@ -322,7 +382,11 @@ export class FortyFivesEngine extends GameEngine {
         winner = play;
         continue;
       }
-      if (suit === bestSuit && strength(play.card, trump) > strength(winner.card, trump))
+      if (
+        suit === bestSuit &&
+        strength(play.card, trump, this.auction120) >
+          strength(winner.card, trump, this.auction120)
+      )
         winner = play;
     }
     // The highest trump played all hand is worth five at the end of it.
@@ -334,7 +398,11 @@ export class FortyFivesEngine extends GameEngine {
         this.highTrumpSeat = play.seatIndex;
       }
     }
-    return { winningSeat: winner.seatIndex, cards: [...trick], points: TRICK_POINTS };
+    return {
+      winningSeat: winner.seatIndex,
+      cards: [...trick],
+      points: TRICK_POINTS,
+    };
   }
 
   // ── Scoring ──
@@ -360,7 +428,9 @@ export class FortyFivesEngine extends GameEngine {
   }
 
   isGameOver(): boolean {
-    return this.state.scores.some((score) => score >= this.state.config.targetScore);
+    return this.state.scores.some(
+      (score) => score >= this.state.config.targetScore,
+    );
   }
 
   getWinnerSeat(): number {
@@ -398,8 +468,28 @@ export class FortyFivesEngine extends GameEngine {
     const base = super.getVisibleState(seatIndex);
     return {
       ...base,
+      ...(base.phase === GamePhase.Drawing
+        ? {
+            keptSeats: Object.keys(this.keeps).map(Number),
+            myKeep: this.keeps[seatIndex],
+            kitty: seatIndex === this.declarer ? this.kitty : undefined,
+            minKeep: this.minKeep,
+          }
+        : {}),
       dealerSeat: this.dealerSeat,
       handSize: HAND_SIZE,
+      winnerSeat:
+        base.phase === GamePhase.GameOver ? this.getWinnerSeat() : undefined,
+      highTrumpSeat: this.highTrumpSeat < 0 ? undefined : this.highTrumpSeat,
+      highTrumpCard:
+        this.highTrumpSeat < 0 || !this.state.trumpSuit
+          ? undefined
+          : this.state.playedCards?.find(
+              (play) =>
+                play.seatIndex === this.highTrumpSeat &&
+                strength(play.card, this.state.trumpSuit!) ===
+                  this.highTrumpStrength,
+            )?.card,
       legalBids: this.getLegalBids(seatIndex),
       legalTrumpCalls: this.getLegalTrumpCalls(seatIndex),
       declarerSeat: this.declarer >= 0 ? this.declarer : undefined,
@@ -412,6 +502,9 @@ export class FortyFivesEngine extends GameEngine {
   serialize(): Record<string, unknown> {
     return {
       ...super.serialize(),
+      stock: this.stock,
+      kitty: this.kitty,
+      keeps: this.keeps,
       dealerSeat: this.dealerSeat,
       declarer: this.declarer,
       contract: this.contract,
@@ -422,6 +515,9 @@ export class FortyFivesEngine extends GameEngine {
 
   restore(data: Record<string, unknown>): void {
     super.restore(data);
+    this.stock = (data.stock as Card[]) ?? [];
+    this.kitty = (data.kitty as Card[]) ?? [];
+    this.keeps = (data.keeps as Record<number, Card[]>) ?? {};
     this.dealerSeat = (data.dealerSeat as number) ?? 0;
     this.declarer = (data.declarer as number) ?? -1;
     this.contract = (data.contract as number) ?? 0;

@@ -1,10 +1,17 @@
 "use client";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signIn, signOut } from "next-auth/react";
+import { useSession, signIn, signOut, getProviders } from "next-auth/react";
 import { useConnection } from "./ConnectionProvider";
 
 export function Sidebar() {
+  const [google, setGoogle] = useState(false);
+  useEffect(() => {
+    void getProviders()
+      .then((p) => setGoogle(!!p?.google))
+      .catch(() => {});
+  }, []);
   const pathname = usePathname();
   const { data: session } = useSession();
   const { connected } = useConnection();
@@ -14,7 +21,7 @@ export function Sidebar() {
         <span className="brand-mark" aria-hidden>
           ♠
         </span>{" "}
-        CardArena<span className="brand-note">SEVEN-SIX AND 45s</span>
+        CardArena<span className="brand-note">AUCTION 45s</span>
       </Link>
       <nav aria-label="Main navigation">
         {[
@@ -38,8 +45,10 @@ export function Sidebar() {
         />
         {session?.user ? (
           <button onClick={() => signOut()}>Sign out</button>
-        ) : (
+        ) : google ? (
           <button onClick={() => signIn("google")}>Sign in</button>
+        ) : (
+          <span>Guest</span>
         )}
       </div>
     </header>
