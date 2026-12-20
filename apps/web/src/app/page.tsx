@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Invitations } from "@/components/lobby/FriendsList";
+import { getPlayerSession } from "@/lib/game-session";
 import { ReadingSize } from "@/components/ReadingSize";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,8 +53,21 @@ export default function Home() {
   useEffect(() => {
     const saved = localStorage.getItem("cardarena-name");
     setName(saved === "Guest" ? "" : (saved ?? ""));
-    setResume(localStorage.getItem("cardarena-last-game"));
-  }, []);
+    setResume(
+      localStorage.getItem(
+        session?.user?.id
+          ? "cardarena-last-game:" + session.user.id
+          : "cardarena-last-game",
+      ),
+    );
+    if (session?.user) setName(session.user.name ?? "");
+  }, [session?.user?.id, session?.user?.name]);
+  useEffect(() => {
+    if (connection.connected && session?.user)
+      getPlayerSession()
+        .then((p) => setName(p.displayName))
+        .catch(() => {});
+  }, [connection.connected, session?.user?.id]);
   useEffect(() => {
     const room = ({ roomId }: { roomId: string }) =>
       router.push(`/room/${roomId}`);
@@ -163,6 +178,7 @@ export default function Home() {
         </div>
       </section>
       <section className="ca-form">
+        {session?.user && <Invitations home />}
         {resume && (
           <Link className="resume-table" href={"/game/" + resume}>
             Return to your game →
@@ -200,7 +216,7 @@ export default function Home() {
           <label>
             Your name
             <input
-              value={session?.user?.name ?? name}
+              value={name}
               disabled={!!session?.user}
               onChange={(e) => setName(e.target.value)}
               maxLength={50}
@@ -300,6 +316,11 @@ export default function Home() {
             {connection.message || "Connecting…"}{" "}
             <button onClick={connection.retry}>Retry</button>
           </p>
+        )}
+        {!session?.user && (
+          <Link className="opt-in" href="/auth/login?create=1">
+            <b>Create account</b> to save games and friends
+          </Link>
         )}
         <footer>
           <ReadingSize /> <Link href="/rules">How to play →</Link>

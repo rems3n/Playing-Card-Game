@@ -45,9 +45,10 @@ export function getPlayerSession(name?: string): Promise<PlayerSession> {
     if (!response.ok) throw new Error(result.error ?? "Unable to connect");
     if (current !== generation)
       throw new Error("Player session changed. Please try again.");
-    if (!result.userId)
+    if (!result.userId) {
       localStorage.setItem("cardarena-guest-token", result.token);
-    localStorage.setItem("cardarena-name", result.displayName);
+      localStorage.setItem("cardarena-name", result.displayName);
+    }
     cached = result;
     validUntil = Date.now() + 60_000;
     return result as PlayerSession;
@@ -65,4 +66,30 @@ export async function apiFetch(url: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${session.token}`);
   return fetch(url, { ...init, headers });
+}
+
+export async function playerApi<T>(
+  path: string,
+  body?: object,
+  method = body ? "POST" : "GET",
+): Promise<T> {
+  const res = await apiFetch(
+    (process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:3001") +
+      "/api/" +
+      path,
+    {
+      method,
+      cache: "no-store",
+      ...(body
+        ? {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }
+        : {}),
+    },
+  );
+  const data = await res.json();
+  if (!res.ok || data.success === false)
+    throw new Error(data.error ?? "Please try again.");
+  return data;
 }

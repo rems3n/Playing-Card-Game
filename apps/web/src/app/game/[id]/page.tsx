@@ -10,14 +10,20 @@ import { GameBoard } from "@/components/game/GameBoard";
 export default function GamePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { status } = useSession();
+  const { status, data: session } = useSession();
   const socket = useSocket();
   const { gameId, setGameId, reset } = useGameStore();
 
   useEffect(() => {
     reset();
-    localStorage.setItem("cardarena-last-game", params.id);
-  }, [params.id, reset]);
+    if (status !== "loading")
+      localStorage.setItem(
+        session?.user?.id
+          ? "cardarena-last-game:" + session.user.id
+          : "cardarena-last-game",
+        params.id,
+      );
+  }, [params.id, reset, status, session?.user?.id]);
 
   // Join game room on mount and on reconnect
   useEffect(() => {

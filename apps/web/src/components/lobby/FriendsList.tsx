@@ -1,250 +1,350 @@
 "use client";
-import { apiFetch } from "@/lib/game-session";
-
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { GameType } from "@card-game/shared-types";
+import { playerApi } from "@/lib/game-session";
+import { useConnection } from "../ConnectionProvider";
+import { useSocket } from "@/hooks/useSocket";
 
-const SERVER_URL =
-  process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:3001";
-
-interface Friend {
-  id: string;
-  username: string | null;
-  displayName: string;
-  avatarUrl: string | null;
+type Person = { id: string; displayName: string; username: string | null };
+type Contacts = {
+  friends: Person[];
+  requests: { friendshipId: string; from: Person }[];
+  sent: Person[];
+  invites: { id: string; from: Person; roomId: string; gameType: string }[];
+};
+const empty: Contacts = { friends: [], requests: [], sent: [], invites: [] };
+const Context = createContext({
+  data: empty,
+  error: "",
+  loaded: false,
+  refresh: async () => {},
+});
+export const useFriends = () => useContext(Context);
+export function FriendsProvider({ children }: { children: ReactNode }) {
+  const { data: session } = useSession();
+  const id = session?.user?.id;
+  const { connected } = useConnection();
+  const path = usePathname();
+  const active = !!id && connected && !path.startsWith("/game/");
+  const [snapshot, setSnapshot] = useState<{ id: string; data: Contacts }>();
+  const [error, setError] = useState("");
+  const sequence = useRef(0);
+  const refresh = useCallback(async () => {
+    if (!id || !active || document.hidden) return;
+    const seq = ++sequence.current;
+    try {
+      const result = await playerApi<Contacts>("friends");
+      if (sequence.current === seq) {
+        setSnapshot({ id, data: result });
+        setError("");
+      }
+    } catch {
+      if (sequence.current === seq) setError("Couldn’t refresh your friends.");
+    }
+  }, [id, active]);
+  useEffect(() => {
+    if (!active) return;
+    void refresh();
+    const timer = setInterval(refresh, 8000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      sequence.current++;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [refresh, active, path]);
+  const current = snapshot && snapshot.id === id ? snapshot.data : undefined;
+  return (
+    <Context.Provider
+      value={{ data: current ?? empty, loaded: !!current, error, refresh }}
+    >
+      {children}
+    </Context.Provider>
+  );
 }
-
-interface FriendRequest {
-  friendshipId: string;
-  from: Friend;
-  createdAt: string;
+const gameNames: Record<string, string> = {
+  "forty-fives": "45s",
+  "seven-six": "Seven-Six",
+  hearts: "Hearts",
+  spades: "Spades",
+  rummy: "Rummy",
+};
+export function Invitations({ home = false }: { home?: boolean }) {
+  const { data, refresh } = useFriends();
+  const [error, setError] = useState("");
+  if (!data.invites.length && (!home || !data.requests.length)) return null;
+  return (
+    <div className="friend-notices" aria-live="polite">
+      {data.invites.map((i) => (
+        <div className="player-line" key={i.id}>
+          <span>
+            <b>{i.from.displayName}</b> invited you to{" "}
+            {gameNames[i.gameType] ?? "play"}
+          </span>
+          <Link className="button primary" href={"/room/" + i.roomId}>
+            Join table
+          </Link>
+          <button
+            className="player-link"
+            onClick={async () => {
+              try {
+                await playerApi("friends/dismiss", { id: i.id });
+                await refresh();
+              } catch {
+                setError("Couldn’t dismiss that invite.");
+              }
+            }}
+          >
+            Dismiss
+          </button>
+        </div>
+      ))}
+      {home && !!data.requests.length && (
+        <Link href="/friends" className="player-link">
+          {data.requests.length === 1
+            ? data.requests[0].from.displayName + " sent you a friend request"
+            : data.requests.length + " friend requests"}{" "}
+          →
+        </Link>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+function Name({ p }: { p: Person }) {
+  return (
+    <span className="friend-name">
+      <b>{p.displayName}</b>
+      {p.username && <small>@{p.username}</small>}
+    </span>
+  );
+}
+const invite = (roomId: string, friendId: string) =>
+  playerApi("friends/invite", { roomId, friendId });
+export function RoomFriends({ roomId }: { roomId: string }) {
+  const { data, error, loaded, refresh } = useFriends();
+  const [sent, setSent] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!loaded && !error) return null;
+  if (!error && !data.friends.length) return null;
+  return (
+    <details className="room-friends">
+      <summary>Invite from friends ({data.friends.length})</summary>
+      {error && <button onClick={refresh}>{error} Retry</button>}
+      {data.friends.map((p) => (
+        <div className="player-line" key={p.id}>
+          <Name p={p} />
+          <button
+            className="button secondary"
+            disabled={busy || sent.includes(p.id)}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await invite(roomId, p.id);
+                setSent((prev) => [...prev, p.id]);
+                setMessage(
+                  "Invite sent. Ask " + p.displayName + " to open CardArena.",
+                );
+              } catch (e) {
+                setMessage((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {sent.includes(p.id) ? "Sent ✓" : "Invite"}
+          </button>
+        </div>
+      ))}
+      {message && <p role="status">{message}</p>}
+    </details>
+  );
 }
 
 export function FriendsList() {
-  const { data: session } = useSession();
-  const [friends, setFriends] = useState<Friend[]>([]);
-  const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<Friend[]>([]);
-  const [addUsername, setAddUsername] = useState("");
-  const [addStatus, setAddStatus] = useState<string | null>(null);
-  const [tab, setTab] = useState<"friends" | "requests" | "add">("friends");
-
-  const email = session?.user?.email;
-
+  const { data, refresh, loaded, error } = useFriends();
+  const socket = useSocket(),
+    router = useRouter();
+  const { connected } = useConnection();
+  const [username, setUsername] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [starting, setStarting] = useState<Person>();
   useEffect(() => {
-    if (!email) return;
-    loadFriends();
-    loadRequests();
-  }, [email]);
-
-  async function loadFriends() {
-    try {
-      const res = await apiFetch(
-        `${SERVER_URL}/api/friends?email=${encodeURIComponent(email!)}`,
-      );
-      const data = await res.json();
-      if (data.success) setFriends(data.friends);
-    } catch {}
-  }
-
-  async function loadRequests() {
-    try {
-      const res = await apiFetch(
-        `${SERVER_URL}/api/friends/requests?email=${encodeURIComponent(email!)}`,
-      );
-      const data = await res.json();
-      if (data.success) setRequests(data.requests);
-    } catch {}
-  }
-
-  async function sendFriendRequest() {
-    if (!addUsername.trim() || !email) return;
-    setAddStatus(null);
-    try {
-      const res = await apiFetch(`${SERVER_URL}/api/friends/request`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, targetUsername: addUsername.trim() }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setAddStatus("Request sent!");
-        setAddUsername("");
-      } else {
-        setAddStatus(data.error || "Failed to send");
+    if (!starting) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      setStarting(undefined);
+      setMessage("Couldn’t open a table. Please try again.");
+    }, 15000);
+    async function created({ roomId }: { roomId: string }) {
+      clearTimeout(timer);
+      try {
+        await invite(roomId, starting!.id);
+        sessionStorage.setItem("sent:" + roomId, starting!.displayName);
+      } catch {
+        sessionStorage.setItem("sent:" + roomId, "");
       }
-    } catch {
-      setAddStatus("Failed to send");
+      if (current) router.push("/room/" + roomId);
+    }
+    function failed({ message }: { message: string }) {
+      setStarting(undefined);
+      setMessage(message);
+    }
+    socket.once("room:created", created);
+    socket.once("room:error", failed);
+    socket.emit("room:create", {
+      gameType: GameType.FortyFives,
+      config: { maxPlayers: 2, targetScore: 120 },
+    });
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      socket.off("room:created", created);
+      socket.off("room:error", failed);
+    };
+  }, [starting, socket, router]);
+  async function change(path: string, success: string, body?: object) {
+    setBusy(true);
+    setMessage("");
+    try {
+      await playerApi("friends/" + path, body, body ? "POST" : "DELETE");
+      setMessage(success);
+      if (path === "request") setUsername("");
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      await refresh();
+      setBusy(false);
     }
   }
-
-  async function respondToRequest(friendshipId: string, accept: boolean) {
-    if (!email) return;
-    try {
-      await apiFetch(`${SERVER_URL}/api/friends/respond`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, friendshipId, accept }),
-      });
-      loadRequests();
-      if (accept) loadFriends();
-    } catch {}
-  }
-
-  if (!session) return null;
-
+  const locked = busy || !!starting || !connected;
   return (
-    <div className="bg-[var(--bg-secondary)] rounded-xl border border-[var(--border-subtle)]">
-      {/* Tabs */}
-      <div className="flex border-b border-[var(--border-subtle)]">
-        {(["friends", "requests", "add"] as const).map((t) => (
+    <>
+      <Invitations />
+      <section className="player-panel">
+        <h1>Friends</h1>
+        <form
+          className="player-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!locked)
+              void change("request", "Friend request sent.", {
+                targetUsername: username,
+              });
+          }}
+        >
+          <label>
+            Friend’s username
+            <input
+              required
+              value={username}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="@username"
+              onChange={(e) => setUsername(e.target.value)}
+            />
+          </label>
           <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`flex-1 px-3 py-2.5 text-xs font-medium capitalize transition-colors ${
-              tab === t
-                ? "text-white border-b-2 border-[var(--accent-gold)]"
-                : "text-[var(--text-secondary)] hover:text-white"
-            }`}
+            disabled={locked || !username.trim()}
+            className="button primary"
           >
-            {t === "requests" && requests.length > 0
-              ? `Requests (${requests.length})`
-              : t === "add"
-                ? "Add Friend"
-                : t}
+            Send friend request
           </button>
-        ))}
-      </div>
-
-      <div className="p-3">
-        {/* Friends list */}
-        {tab === "friends" && (
-          <div className="space-y-2">
-            {friends.length === 0 ? (
-              <p className="text-xs text-[var(--text-secondary)] text-center py-4">
-                No friends yet. Add someone!
-              </p>
-            ) : (
-              friends.map((f) => (
-                <div
-                  key={f.id}
-                  className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]"
-                >
-                  {f.avatarUrl ? (
-                    <img
-                      src={
-                        f.avatarUrl.startsWith("/")
-                          ? `${SERVER_URL}${f.avatarUrl}`
-                          : f.avatarUrl
-                      }
-                      alt=""
-                      className="w-7 h-7 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-7 h-7 rounded-full bg-[var(--accent-blue)]/60 flex items-center justify-center text-xs font-bold">
-                      {f.displayName[0].toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">
-                      {f.displayName}
-                    </div>
-                    {f.username && (
-                      <div className="text-xs text-[var(--text-secondary)]">
-                        @{f.username}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+        </form>
+        {error && (
+          <button className="player-link" onClick={refresh}>
+            {error} Retry
+          </button>
         )}
-
-        {/* Pending requests */}
-        {tab === "requests" && (
-          <div className="space-y-2">
-            {requests.length === 0 ? (
-              <p className="text-xs text-[var(--text-secondary)] text-center py-4">
-                No pending requests
-              </p>
-            ) : (
-              requests.map((r) => (
-                <div
-                  key={r.friendshipId}
-                  className="flex items-center justify-between gap-2 px-2 py-1.5"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-7 h-7 rounded-full bg-[var(--accent-blue)]/60 flex items-center justify-center text-xs font-bold shrink-0">
-                      {r.from.displayName[0].toUpperCase()}
-                    </div>
-                    <span className="text-sm truncate">
-                      {r.from.displayName}
-                    </span>
-                  </div>
-                  <div className="flex gap-1 shrink-0">
-                    <button
-                      onClick={() => respondToRequest(r.friendshipId, true)}
-                      className="px-2 py-1 text-xs bg-[var(--accent-green)] text-white rounded hover:brightness-110"
-                    >
-                      Accept
-                    </button>
-                    <button
-                      onClick={() => respondToRequest(r.friendshipId, false)}
-                      className="px-2 py-1 text-xs text-[var(--text-secondary)] hover:text-white"
-                    >
-                      Decline
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-
-        {/* Add friend */}
-        {tab === "add" && (
-          <div>
-            <p className="text-xs text-[var(--text-secondary)] mb-3">
-              Enter a username to send a friend request
-            </p>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] text-sm">
-                  @
-                </span>
-                <input
-                  type="text"
-                  value={addUsername}
-                  onChange={(e) =>
-                    setAddUsername(
-                      e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""),
+        {message && <p role="status">{message}</p>}
+        {!!data.requests.length && <h2>Friend requests</h2>}
+        {data.requests.map(({ from, friendshipId }) => (
+          <div className="person-row" key={friendshipId}>
+            <Name p={from} />
+            <div className="player-line">
+              {[true, false].map((accept) => (
+                <button
+                  className={"button " + (accept ? "primary" : "secondary")}
+                  key={String(accept)}
+                  disabled={locked}
+                  onClick={() =>
+                    change(
+                      "respond",
+                      accept ? "Friend added." : "Request declined.",
+                      { friendshipId, accept },
                     )
                   }
-                  placeholder="username"
-                  className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:border-[var(--accent-blue)]"
-                  onKeyDown={(e) => e.key === "Enter" && sendFriendRequest()}
-                />
-              </div>
+                >
+                  {accept ? "Accept" : "Decline"}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {data.sent.map((p) => (
+          <div className="player-line" key={p.id}>
+            <Name p={p} />
+            <small>Pending</small>
+            <button
+              className="player-link"
+              disabled={locked}
+              onClick={() => change(p.id, "Request canceled.")}
+            >
+              Cancel
+            </button>
+          </div>
+        ))}
+        <h2>Your friends</h2>
+        {!loaded && !error ? (
+          <p>Loading friends…</p>
+        ) : !data.friends.length ? (
+          <p>Once someone accepts, you can invite them here.</p>
+        ) : (
+          <p>Play 45s opens a two-player table and sends an in-app invite.</p>
+        )}
+        {data.friends.map((p) => (
+          <div key={p.id} className="person-row">
+            <div className="player-line">
+              <Name p={p} />
               <button
-                onClick={sendFriendRequest}
-                disabled={!addUsername.trim()}
-                className="px-3 py-2 text-sm bg-[var(--accent-green)] text-white rounded-lg hover:brightness-110 disabled:opacity-40 transition-all"
+                disabled={locked}
+                className="button primary"
+                onClick={() => setStarting(p)}
               >
-                Send
+                {starting?.id === p.id ? "Opening…" : "Play 45s"}
               </button>
             </div>
-            {addStatus && (
-              <p
-                className={`text-xs mt-2 ${addStatus.includes("sent") ? "text-[var(--accent-green)]" : "text-[var(--accent-red)]"}`}
-              >
-                {addStatus}
-              </p>
-            )}
+            <button
+              disabled={locked}
+              className="player-link remove-friend"
+              onClick={() => {
+                if (confirm("Remove " + p.displayName + " from your friends?"))
+                  void change(p.id, "Friend removed.");
+              }}
+            >
+              Remove
+            </button>
           </div>
-        )}
-      </div>
-    </div>
+        ))}
+        <Link className="button secondary" href="/">
+          Host a group game →
+        </Link>
+      </section>
+    </>
   );
 }

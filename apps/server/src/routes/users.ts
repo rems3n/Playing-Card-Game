@@ -47,6 +47,8 @@ export async function userRoutes(fastify: FastifyInstance): Promise<void> {
           gameType: games.gameType,
           finalScore: gamePlayers.finalScore,
           winnerId: games.winnerId,
+          winnerSeat: games.winnerSeat,
+          seat: gamePlayers.seatPosition,
           finalScores: games.finalScores,
         })
         .from(gamePlayers)
@@ -62,12 +64,14 @@ export async function userRoutes(fastify: FastifyInstance): Promise<void> {
         gameStats[gt].played++;
         const scores = row.finalScores as number[] | null;
         if (
-          scores?.length
-            ? row.finalScore ===
-              (["hearts", "rummy"].includes(gt)
-                ? Math.min(...scores)
-                : Math.max(...scores))
-            : row.winnerId === user.id
+          gt === "forty-fives" && row.winnerSeat != null
+            ? row.winnerSeat >= 0 && row.seat % 2 === row.winnerSeat % 2
+            : scores?.length
+              ? row.finalScore ===
+                (["hearts", "rummy"].includes(gt)
+                  ? Math.min(...scores)
+                  : Math.max(...scores))
+              : row.winnerId === user.id
         )
           gameStats[gt].wins++;
       }
@@ -124,6 +128,10 @@ export async function userRoutes(fastify: FastifyInstance): Promise<void> {
 
       if (body.username !== undefined) {
         const username = body.username.trim().toLowerCase();
+        if (user.authProvider === "local" && username !== user.username)
+          return reply
+            .code(400)
+            .send({ error: "Your sign-in username is permanent." });
         if (username.length === 0) {
           updates.username = null;
         } else {

@@ -1,6 +1,9 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import type { Socket } from "socket.io";
+import { db } from "../config/database.js";
+import { playerCredentials } from "../db/schema.js";
+import { eq } from "drizzle-orm";
 import { env } from "../config/env.js";
 
 export interface AuthUser {
@@ -8,6 +11,7 @@ export interface AuthUser {
   name: string;
   email: string;
   image?: string;
+  version?: number;
 }
 export interface Participant {
   id: string;
@@ -63,6 +67,13 @@ export async function verifySession(
         typeof user.email !== "string")
     )
       return null;
+    if (user?.version !== undefined) {
+      const current = await db.query.playerCredentials.findFirst({
+        columns: { version: true },
+        where: eq(playerCredentials.userId, user.id),
+      });
+      if (!current || current.version !== user.version) return null;
+    }
     return { id: payload.sub, name: payload.name, user };
   } catch {
     return null;

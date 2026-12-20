@@ -1,4 +1,5 @@
 "use client";
+import { RoomFriends } from "@/components/lobby/FriendsList";
 import { RulesModal } from "@/components/RulesModal";
 import { ReadingSize } from "@/components/ReadingSize";
 import { useEffect, useState, useRef } from "react";
@@ -35,6 +36,17 @@ export default function WaitingRoom() {
   const [joining, setJoining] = useState(false);
   const pendingName = useRef<{ name: string; ready: boolean } | null>(null);
   const invites = useInviteConfig();
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    const sent = sessionStorage.getItem("sent:" + id);
+    if (sent !== null)
+      setNotice(
+        sent
+          ? "Invite sent to " + sent + ". They can join from CardArena."
+          : "Invite failed. Try again below or share the link.",
+      );
+    sessionStorage.removeItem("sent:" + id);
+  }, [id]);
   useEffect(() => {
     const update = (state: WaitingRoomState) => {
       if (state.roomId === id) {
@@ -280,7 +292,11 @@ export default function WaitingRoom() {
               <strong>{id}</strong>
             </div>
             <button className="button primary" onClick={invite}>
-              {copy ? "Link copied" : "Invite friends"}
+              {copy
+                ? "Link copied"
+                : session?.user
+                  ? "Share link"
+                  : "Invite friends"}
             </button>
           </div>
           <div className="room-tools">
@@ -309,6 +325,12 @@ export default function WaitingRoom() {
               </button>
             )}
           </div>
+          {notice && empty > 0 && (
+            <p role="status" className="notice">
+              {notice}
+            </p>
+          )}
+          {session?.user && empty > 0 && <RoomFriends roomId={id} />}
           <div className="waiting-grid">
             <section className="panel seats-panel">
               <div className="section-heading">

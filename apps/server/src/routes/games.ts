@@ -1,10 +1,45 @@
 import type { FastifyInstance } from "fastify";
-import { eq, and, desc, or } from "drizzle-orm";
+import { eq, and, desc, or, sql } from "drizzle-orm";
 import { db } from "../config/database.js";
 import { games, gamePlayers, gameEvents } from "../db/schema.js";
-import { requireParticipant } from "../middleware/auth.js";
+import {
+  requireParticipant,
+  requireAuth,
+  verifySession,
+} from "../middleware/auth.js";
 
 export async function gameRoutes(fastify: FastifyInstance): Promise<void> {
+  // Possession of the guest pass and an explicit confirmation are both
+  // required. Move the history so a shared browser cannot claim it twice.
+  fastify.post(
+    "/api/games/import",
+    { preHandler: requireAuth },
+    async (req, reply) => {
+      const body = req.body as { guestToken?: string; confirm?: boolean };
+      const guest = await verifySession(body?.guestToken);
+      if (!guest || guest.user)
+        return reply
+          .code(400)
+          .send({ error: "Guest pass expired or invalid." });
+      const account = req.user.id;
+      const eligible = sql`participant_id=${guest.id} AND user_id IS NULL AND NOT is_ai
+      AND game_id IN (SELECT id FROM games WHERE status='completed')
+      AND game_id NOT IN (SELECT game_id FROM game_players WHERE user_id=${account} OR participant_id=${account})`;
+      if (body.confirm !== true) {
+        const [row] = await db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(gamePlayers)
+          .where(eligible);
+        return { count: row.count };
+      }
+      const rows = await db
+        .update(gamePlayers)
+        .set({ userId: account, participantId: account })
+        .where(eligible)
+        .returning({ id: gamePlayers.id });
+      return { count: rows.length };
+    },
+  );
   /**
    * GET /api/games/history
    * Get the current user's game history.

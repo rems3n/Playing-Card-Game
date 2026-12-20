@@ -1,277 +1,289 @@
 import { requireAuth } from "../middleware/auth.js";
 import type { FastifyInstance } from "fastify";
-import { eq, and, or, ne } from "drizzle-orm";
+import { and, eq, or, inArray, gt, desc, ne, isNull } from "drizzle-orm";
 import { db } from "../config/database.js";
-import { users, friendships } from "../db/schema.js";
+import { users, friendships, invitations } from "../db/schema.js";
+import { RoomService } from "../services/RoomService.js";
+import { limited } from "./accounts.js";
 
-export async function friendRoutes(fastify: FastifyInstance): Promise<void> {
-  fastify.addHook("preHandler", requireAuth);
-  /**
-   * GET /api/friends?email=...
-   * Get the user's friend list with online status.
-   */
-  fastify.get("/api/friends", async (request, reply) => {
-    const { email } = request.query as { email?: string };
+const rooms = new RoomService();
+const uuid = (s: unknown): s is string =>
+  typeof s === "string" &&
+  /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
+const member = (me: string) =>
+  or(eq(friendships.userAId, me), eq(friendships.userBId, me));
+const pair = (a: string, b: string) =>
+  and(
+    eq(friendships.userAId, a < b ? a : b),
+    eq(friendships.userBId, a < b ? b : a),
+  );
+const person = {
+  id: users.id,
+  username: users.username,
+  displayName: users.displayName,
+};
+const open = async (roomId: string, from: string, to: string) => {
+  const room = await rooms.load(roomId);
+  if (
+    room &&
+    !room.gameId &&
+    room.players.length < room.maxPlayers &&
+    room.players.some((p) => p.userId === from && p.connected) &&
+    !room.players.some((p) => p.userId === to)
+  )
+    return room;
+};
 
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, request.user.id),
-    });
-    if (!user) {
-      reply.status(404);
-      return { error: "User not found" };
-    }
-
-    // Get all accepted friendships
-    const rows = await db.query.friendships.findMany({
-      where: and(
-        or(eq(friendships.userAId, user.id), eq(friendships.userBId, user.id)),
-        eq(friendships.status, "accepted"),
-      ),
-    });
-
-    const friendIds = rows.map((r) =>
-      r.userAId === user.id ? r.userBId : r.userAId,
-    );
-
-    if (friendIds.length === 0) return { success: true, friends: [] };
-
-    const friendUsers = await db.query.users.findMany({
-      where: (u, { inArray }) => inArray(u.id, friendIds),
-    });
-
-    const friends = friendUsers.map((f) => ({
-      id: f.id,
-      username: f.username,
-      displayName: f.displayName,
-      avatarUrl: f.avatarUrl,
+async function list(me: string) {
+  const rows = await db
+    .select()
+    .from(friendships)
+    .where(and(member(me), ne(friendships.status, "blocked")));
+  const other = (r: (typeof rows)[number]) =>
+    r.userAId === me ? r.userBId : r.userAId;
+  const people = rows.length
+    ? await db
+        .select(person)
+        .from(users)
+        .where(inArray(users.id, rows.map(other)))
+        .orderBy(users.displayName)
+    : [];
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const accepted = new Set(
+    rows.filter((r) => r.status === "accepted").map(other),
+  );
+  const friends = people.filter((p) => accepted.has(p.id));
+  const pending = rows.filter(
+    (r) => r.status === "pending" && r.requestedBy && byId.has(other(r)),
+  );
+  const requests = pending
+    .filter((r) => r.requestedBy !== me)
+    .map((r) => ({
+      friendshipId: r.id,
+      from: byId.get(other(r)),
+      createdAt: r.createdAt,
     }));
-
-    return { success: true, friends };
-  });
-
-  /**
-   * GET /api/friends/requests?email=...
-   * Get pending friend requests (received).
-   */
-  fastify.get("/api/friends/requests", async (request, reply) => {
-    const { email } = request.query as { email?: string };
-
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, request.user.id),
-    });
-    if (!user) {
-      reply.status(404);
-      return { error: "User not found" };
-    }
-
-    // Pending requests where this user is the receiver (userBId)
-    const rows = await db.query.friendships.findMany({
-      where: and(
-        eq(friendships.userBId, user.id),
-        eq(friendships.status, "pending"),
-      ),
-    });
-
-    const senderIds = rows.map((r) => r.userAId);
-    if (senderIds.length === 0) return { success: true, requests: [] };
-
-    const senders = await db.query.users.findMany({
-      where: (u, { inArray }) => inArray(u.id, senderIds),
-    });
-
-    const requests = rows.map((r) => {
-      const sender = senders.find((s) => s.id === r.userAId);
+  const sent = pending
+    .filter((r) => r.requestedBy === me)
+    .map((r) => byId.get(other(r)));
+  const inbox = friends.length
+    ? await db
+        .select()
+        .from(invitations)
+        .where(
+          and(
+            eq(invitations.toUserId, me),
+            eq(invitations.status, "pending"),
+            gt(invitations.expiresAt, new Date()),
+            inArray(invitations.fromUserId, [...accepted]),
+          ),
+        )
+        .orderBy(desc(invitations.createdAt))
+        .limit(20)
+    : [];
+  const invites = await Promise.all(
+    inbox.map(async (i) => {
+      const roomId = (i.config as { roomId?: string })?.roomId;
+      if (!roomId || !(await open(roomId, i.fromUserId, me))) return null;
       return {
-        friendshipId: r.id,
-        from: {
-          id: sender?.id,
-          username: sender?.username,
-          displayName: sender?.displayName,
-          avatarUrl: sender?.avatarUrl,
-        },
-        createdAt: r.createdAt,
+        id: i.id,
+        roomId,
+        from: byId.get(i.fromUserId),
+        gameType: i.gameType,
       };
-    });
-
-    return { success: true, requests };
+    }),
+  );
+  return {
+    success: true,
+    friends,
+    requests,
+    sent,
+    invites: invites.filter(Boolean),
+  };
+}
+export async function friendRoutes(app: FastifyInstance) {
+  app.addHook("preHandler", requireAuth);
+  app.get("/api/friends", async (req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return list(req.user.id);
   });
-
-  /**
-   * POST /api/friends/request
-   * Send a friend request by username.
-   * Body: { email, targetUsername }
-   */
-  fastify.post("/api/friends/request", async (request, reply) => {
-    const body = request.body as { email: string; targetUsername: string };
-    if (!body.targetUsername) {
-      reply.status(400);
-      return { error: "Email and targetUsername required" };
-    }
-
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, request.user.id),
-    });
-    if (!user) {
-      reply.status(404);
-      return { error: "User not found" };
-    }
-
-    const target = await db.query.users.findFirst({
-      where: eq(users.username, body.targetUsername.toLowerCase()),
-    });
-    if (!target) {
-      reply.status(404);
-      return { success: false, error: "User not found" };
-    }
-    if (target.id === user.id) {
-      reply.status(400);
-      return { success: false, error: "Can't friend yourself" };
-    }
-
-    // Canonical ordering: userAId < userBId
-    const [userAId, userBId] =
-      user.id < target.id ? [user.id, target.id] : [target.id, user.id];
-
-    // Check existing friendship
-    const existing = await db.query.friendships.findFirst({
-      where: and(
-        eq(friendships.userAId, userAId),
-        eq(friendships.userBId, userBId),
-      ),
-    });
-
-    if (existing) {
-      if (existing.status === "accepted") {
-        return { success: false, error: "Already friends" };
-      }
-      if (existing.status === "pending") {
-        return { success: false, error: "Request already pending" };
-      }
-      if (existing.status === "blocked") {
-        reply.status(403);
-        return { success: false, error: "Unable to send request" };
-      }
-    }
-
-    // Create pending request — store as (requester=userA for ordering, but track who initiated)
-    // The sender is always stored so receiver knows who to accept
-    // We use the convention: userAId < userBId for uniqueness, but the "pending" status
-    // means userAId sent the request to userBId. If the sender has the larger ID, we
-    // need to handle that. For simplicity, always store sender as userAId in pending.
-    // Re-insert with correct ordering:
-    await db.insert(friendships).values({
-      userAId: user.id < target.id ? user.id : target.id,
-      userBId: user.id < target.id ? target.id : user.id,
-      status: "pending",
-    });
-
+  app.get("/api/friends/requests", async (req) => ({
+    success: true,
+    requests: (await list(req.user.id)).requests,
+  }));
+  app.post("/api/friends/request", async (req, reply) => {
+    const me = req.user.id;
+    const value = (req.body as { targetUsername?: string })?.targetUsername;
+    const username =
+      typeof value === "string"
+        ? value.trim().replace(/^@/, "").toLowerCase()
+        : "";
+    if (!/^[a-z0-9_]{3,30}$/.test(username))
+      return reply.code(400).send({ error: "Enter your friend’s username." });
+    if (await limited("friends:" + me, 30, 600))
+      return reply.code(429).send({ error: "Try again in a few minutes." });
+    const [target] = await db
+      .select(person)
+      .from(users)
+      .where(eq(users.username, username));
+    if (!target)
+      return reply
+        .code(404)
+        .send({ error: "No player with that username. Check the spelling." });
+    if (target.id === me)
+      return reply.code(400).send({ error: "That’s your own username." });
+    const [a, b] = [me, target.id].sort();
+    // IDs stay sorted for uniqueness. Older pending rows have no known sender
+    // and must be requested again before either side can accept.
+    const [row] = await db
+      .insert(friendships)
+      .values({ userAId: a, userBId: b, requestedBy: me })
+      .onConflictDoUpdate({
+        target: [friendships.userAId, friendships.userBId],
+        set: { requestedBy: me, createdAt: new Date() },
+        setWhere: and(
+          isNull(friendships.requestedBy),
+          eq(friendships.status, "pending"),
+        ),
+      })
+      .returning();
+    if (!row)
+      return reply
+        .code(409)
+        .send({
+          error: "Already friends or a request is pending. Check your list.",
+        });
     return { success: true };
   });
-
-  /**
-   * POST /api/friends/respond
-   * Accept or decline a friend request.
-   * Body: { email, friendshipId, accept: boolean }
-   */
-  fastify.post("/api/friends/respond", async (request, reply) => {
-    const body = request.body as {
-      email: string;
-      friendshipId: string;
-      accept: boolean;
-    };
-    if (!body.friendshipId) {
-      reply.status(400);
-      return { error: "Email and friendshipId required" };
-    }
-
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, request.user.id),
-    });
-    if (!user) {
-      reply.status(404);
-      return { error: "User not found" };
-    }
-
-    const friendship = await db.query.friendships.findFirst({
-      where: eq(friendships.id, body.friendshipId),
-    });
-
-    if (!friendship || friendship.status !== "pending") {
-      reply.status(404);
-      return { success: false, error: "Request not found" };
-    }
-
-    // Verify this user is part of the friendship
-    if (friendship.userAId !== user.id && friendship.userBId !== user.id) {
-      reply.status(403);
-      return { success: false, error: "Not your request" };
-    }
-
-    if (body.accept) {
-      await db
-        .update(friendships)
-        .set({ status: "accepted" })
-        .where(eq(friendships.id, body.friendshipId));
-    } else {
-      await db
-        .update(friendships)
-        .set({ status: "blocked" }) // or delete
-        .where(eq(friendships.id, body.friendshipId));
-    }
-
+  app.post("/api/friends/respond", async (req, reply) => {
+    const { friendshipId, accept } = (req.body ?? {}) as Record<
+      string,
+      unknown
+    >;
+    if (!uuid(friendshipId) || typeof accept !== "boolean")
+      return reply.code(400).send({ error: "Choose Accept or Decline." });
+    const where = and(
+      eq(friendships.id, friendshipId),
+      member(req.user.id),
+      ne(friendships.requestedBy, req.user.id),
+      eq(friendships.status, "pending"),
+    );
+    const changed = accept
+      ? await db
+          .update(friendships)
+          .set({ status: "accepted" })
+          .where(where)
+          .returning()
+      : await db.delete(friendships).where(where).returning();
+    if (!changed.length)
+      return reply
+        .code(404)
+        .send({ error: "That request is no longer available." });
     return { success: true };
   });
-
-  /**
-   * DELETE /api/friends/:friendId?email=...
-   * Remove a friend.
-   */
-  fastify.delete("/api/friends/:friendId", async (request, reply) => {
-    const { friendId } = request.params as { friendId: string };
-    const { email } = request.query as { email?: string };
-
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, request.user.id),
+  app.delete("/api/friends/:friendId", async (req, reply) => {
+    const { friendId } = req.params as { friendId: string };
+    const me = req.user.id;
+    if (!uuid(friendId))
+      return reply.code(400).send({ error: "Invalid friend." });
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(friendships)
+        .where(and(pair(me, friendId), ne(friendships.status, "blocked")));
+      await tx
+        .update(invitations)
+        .set({ status: "expired" })
+        .where(
+          and(
+            eq(invitations.status, "pending"),
+            or(
+              and(
+                eq(invitations.fromUserId, me),
+                eq(invitations.toUserId, friendId),
+              ),
+              and(
+                eq(invitations.fromUserId, friendId),
+                eq(invitations.toUserId, me),
+              ),
+            ),
+          ),
+        );
     });
-    if (!user) {
-      reply.status(404);
-      return { error: "User not found" };
-    }
-
-    const [userAId, userBId] =
-      user.id < friendId ? [user.id, friendId] : [friendId, user.id];
-
-    await db
-      .delete(friendships)
-      .where(
-        and(eq(friendships.userAId, userAId), eq(friendships.userBId, userBId)),
+    return { success: true };
+  });
+  app.post("/api/friends/invite", async (req, reply) => {
+    const me = req.user.id;
+    const { friendId, roomId } = (req.body ?? {}) as Record<string, unknown>;
+    if (
+      !uuid(friendId) ||
+      typeof roomId !== "string" ||
+      !/^[a-z0-9]{8}$/.test(roomId)
+    )
+      return reply.code(400).send({ error: "Choose a table and friend." });
+    if (await limited("invites:" + me, 40, 600))
+      return reply.code(429).send({ error: "Try again in a few minutes." });
+    const room = await open(roomId, me, friendId);
+    if (!room)
+      return reply
+        .code(409)
+        .send({
+          error: "Check the seats. Your friend may have joined already.",
+        });
+    const ok = await db.transaction(async (tx) => {
+      const [friend] = await tx
+        .select()
+        .from(friendships)
+        .where(and(pair(me, friendId), eq(friendships.status, "accepted")))
+        .for("update");
+      if (!friend) return false;
+      const previous = and(
+        eq(invitations.fromUserId, me),
+        eq(invitations.toUserId, friendId),
+        eq(invitations.status, "pending"),
       );
-
+      await tx.update(invitations).set({ status: "expired" }).where(previous);
+      await tx
+        .insert(invitations)
+        .values({
+          fromUserId: me,
+          toUserId: friendId,
+          gameType: room.gameType,
+          config: { roomId },
+          expiresAt: new Date(Date.now() + 30 * 60_000),
+        });
+      return true;
+    });
+    if (!ok)
+      return reply
+        .code(403)
+        .send({ error: "You need to be friends to send a table invite." });
     return { success: true };
   });
-
-  /**
-   * GET /api/users/search?q=...
-   * Search users by username or display name (for adding friends).
-   */
-  fastify.get("/api/users/search", async (request) => {
-    const { q } = request.query as { q?: string };
-    if (!q || q.length < 2) return { success: true, users: [] };
-
-    const results = await db.query.users.findMany({
-      where: (u, { or, ilike }) =>
-        or(ilike(u.username, `%${q}%`), ilike(u.displayName, `%${q}%`)),
-      limit: 10,
-    });
-
+  app.post("/api/friends/dismiss", async (req, reply) => {
+    const id = (req.body as { id?: string })?.id;
+    if (!uuid(id))
+      return reply.code(400).send({ error: "Invalid invitation." });
+    await db
+      .update(invitations)
+      .set({ status: "declined" })
+      .where(
+        and(
+          eq(invitations.id, id),
+          eq(invitations.toUserId, req.user.id),
+          eq(invitations.status, "pending"),
+        ),
+      );
+    return { success: true };
+  });
+  app.get("/api/users/search", async (req) => {
+    const username = (req.query as { q?: string }).q;
+    if (typeof username !== "string") return { success: true, users: [] };
     return {
       success: true,
-      users: results.map((u) => ({
-        id: u.id,
-        username: u.username,
-        displayName: u.displayName,
-        avatarUrl: u.avatarUrl,
-      })),
+      users: await db
+        .select(person)
+        .from(users)
+        .where(eq(users.username, username.trim().toLowerCase())),
     };
   });
 }

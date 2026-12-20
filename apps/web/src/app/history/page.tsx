@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ReadingSize } from "@/components/ReadingSize";
-import { apiFetch } from "@/lib/game-session";
+import { useSession } from "next-auth/react";
+import { apiFetch, playerApi } from "@/lib/game-session";
 import { useConnection } from "@/components/ConnectionProvider";
 interface Result {
   id: string;
@@ -20,14 +21,60 @@ interface Result {
   }[];
 }
 export default function HistoryPage() {
+  const { data } = useSession();
+  return <GameHistory key={data?.user?.id ?? "guest"} />;
+}
+function GameHistory() {
   const [games, setGames] = useState<Result[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [retry, setRetry] = useState(0);
-  const { connected } = useConnection();
+  const { connected, message, retry: reconnect } = useConnection();
+  const { data: session, status } = useSession();
+  const [available, setAvailable] = useState(0),
+    [moving, setMoving] = useState(false),
+    [moved, setMoved] = useState(false);
   useEffect(() => {
+    const guestToken = localStorage.getItem("cardarena-guest-token");
+    let active = true;
+    if (session?.user && guestToken && connected)
+      playerApi<{ count: number }>("games/import", { guestToken })
+        .then((r) => {
+          if (active) setAvailable(r.count);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session?.user?.id, connected]);
+  async function transfer() {
+    if (
+      !window.confirm(
+        "Move these completed guest games into your account? They will no longer appear in guest history on this browser.",
+      )
+    )
+      return;
+    setMoving(true);
+    try {
+      await playerApi("games/import", {
+        guestToken: localStorage.getItem("cardarena-guest-token"),
+        confirm: true,
+      });
+      setAvailable(0);
+      setMoved(true);
+      setRetry((n) => n + 1);
+      setPage(0);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setMoving(false);
+    }
+  }
+  useEffect(() => {
+    if (status === "loading" || !connected) return;
     let cancelled = false;
+    setGames([]);
     setLoading(true);
     setError("");
     apiFetch(
@@ -48,7 +95,7 @@ export default function HistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, retry, connected]);
+  }, [page, retry, connected, status, session?.user?.id]);
   return (
     <div className="history-page">
       <div className="room-tools">
@@ -57,14 +104,44 @@ export default function HistoryPage() {
       </div>
       <h1>Your games</h1>
       <p className="history-description">
-        Tap a game to see everyone’s score. Guest games are saved for this
-        browser.
+        {session?.user
+          ? "Saved to your account. Tap a game for scores."
+          : "Guest games stay with this browser."}
       </p>
+      {status === "unauthenticated" && (
+        <Link className="player-link" href="/auth/login?create=1">
+          Create an account to keep your games →
+        </Link>
+      )}
+      {!!session?.user && available > 0 && (
+        <section className="player-panel">
+          <p>
+            This browser has {available} completed guest{" "}
+            {available === 1 ? "game" : "games"}. Only move games you played.
+          </p>
+          <button
+            className="button secondary"
+            disabled={moving}
+            onClick={transfer}
+          >
+            Move guest games to my account
+          </button>
+        </section>
+      )}
+      {moved && <p role="status">Guest games moved to your account.</p>}
       {error && (
         <div className="notice error" role="alert">
           {error}{" "}
           <button onClick={() => setRetry((n) => n + 1)}>Try again</button>
         </div>
+      )}
+      {!connected && message && (
+        <p role="alert">
+          {message}{" "}
+          <button className="player-link" onClick={reconnect}>
+            Retry
+          </button>
+        </p>
       )}
       {loading ? (
         <p role="status">Loading your games…</p>

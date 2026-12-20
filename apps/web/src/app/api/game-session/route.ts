@@ -12,12 +12,18 @@ export async function POST(request: Request) {
     "http://localhost:3001";
   try {
     let response: Response;
-    if (session?.user?.email) {
+    if (session?.user) {
       const user = session.user as typeof session.user & {
         providerId?: string;
+        provider?: string;
+        version?: number;
         emailVerified?: boolean;
       };
-      if (!user.providerId || !user.emailVerified)
+      const local = user.provider === "local";
+      if (
+        !user.providerId ||
+        (local ? !user.version : !user.emailVerified || !user.email)
+      )
         return Response.json(
           { error: "Sign out and sign in again to verify your account." },
           { status: 401 },
@@ -29,12 +35,16 @@ export async function POST(request: Request) {
           : "");
       if (secret.length < 24)
         throw new Error("Session service is not configured");
-      const assertion = await new SignJWT({
-        provider: "google",
-        email: user.email,
-        name: user.name ?? "Player",
-        emailVerified: true,
-      })
+      const assertion = await new SignJWT(
+        local
+          ? { provider: "local", version: user.version }
+          : {
+              provider: "google",
+              email: user.email,
+              name: user.name ?? "Player",
+              emailVerified: true,
+            },
+      )
         .setProtectedHeader({ alg: "HS256" })
         .setSubject(user.providerId)
         .setIssuer("cardarena-web")
@@ -67,7 +77,7 @@ export async function POST(request: Request) {
         : {
             error: result.error ?? "Unable to start a player session",
             expiredGuest:
-              !session?.user?.email && !!body.token && response.status === 401,
+              !session?.user && !!body.token && response.status === 401,
           },
       { status: response.status, headers: { "Cache-Control": "no-store" } },
     );

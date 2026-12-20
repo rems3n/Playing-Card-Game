@@ -63,7 +63,11 @@ export function ConnectionProvider({
   children: React.ReactNode;
 }) {
   const { data: session, status } = useSession();
-  const [connected, setConnected] = useState(false);
+  // A guest socket can still be connected for a render after sign-in.
+  // Never use it for a different player's requests.
+  const identity = session?.user?.id ?? session?.user?.email ?? "guest";
+  const [connectedAs, setConnectedAs] = useState<string | null>(null);
+  const connected = status !== "loading" && connectedAs === identity;
   const [message, setMessage] = useState("");
   const [expired, setExpired] = useState(false);
   useEffect(() => {
@@ -76,18 +80,19 @@ export function ConnectionProvider({
     if (status === "loading") return;
     let cancelled = false;
     const socket = getWebSocket();
+    setConnectedAs(null);
     clearPlayerSession();
     useGameStore.getState().reset();
     function ready() {
-      setConnected(true);
+      setConnectedAs(identity);
       setMessage("");
     }
     function lost() {
-      setConnected(false);
+      setConnectedAs(null);
       setMessage("Connection interrupted. Reconnecting…");
     }
     function failed(error: Error) {
-      setConnected(false);
+      setConnectedAs(null);
       setMessage(error.message);
     }
     socket.on("connect", ready);
@@ -117,12 +122,12 @@ export function ConnectionProvider({
       socket.off("connect_error", failed);
       socket.disconnect();
     };
-  }, [status, session?.user?.email, attempt]);
+  }, [status, identity, attempt]);
   return (
     <Context.Provider
       value={{ connected, message, retry: () => setAttempt((n) => n + 1) }}
     >
-      {expired && !connected && (
+      {expired && !connected && !session?.user && (
         <div className="ca-expired" role="alert">
           Your guest pass expired. Starting fresh loses your old seat.{" "}
           <button

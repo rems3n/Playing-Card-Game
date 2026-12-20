@@ -155,8 +155,14 @@ export function AuctionTable({
     if (s.nextGameId) router.replace("/game/" + s.nextGameId);
   }, [s.nextGameId, router]);
   useEffect(() => {
-    if (over) localStorage.removeItem("cardarena-last-game");
-  }, [over]);
+    if (over)
+      for (const k of Object.keys(localStorage))
+        if (
+          k.startsWith("cardarena-last-game") &&
+          localStorage.getItem(k) === gameId
+        )
+          localStorage.removeItem(k);
+  }, [over, gameId]);
   useEffect(() => {
     if (!offline.length) return;
     const start = Date.now();

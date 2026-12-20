@@ -3,10 +3,13 @@ import { jwtVerify } from "jose";
 import type { FastifyInstance } from "fastify";
 import { db } from "../config/database.js";
 import { env } from "../config/env.js";
-import { users } from "../db/schema.js";
+import { and, eq } from "drizzle-orm";
+import { accountRoutes } from "./accounts.js";
+import { users, playerCredentials } from "../db/schema.js";
 import { issueSession, verifySession } from "../middleware/auth.js";
 
 export async function authRoutes(app: FastifyInstance) {
+  await app.register(accountRoutes);
   app.post(
     "/api/auth/guest",
     {
@@ -54,6 +57,31 @@ export async function authRoutes(app: FastifyInstance) {
         },
       );
       claims = result.payload;
+      if (
+        claims.provider === "local" &&
+        claims.sub &&
+        /^[0-9a-f-]{36}$/.test(claims.sub) &&
+        Number.isInteger(claims.version)
+      ) {
+        const [player] = await db
+          .select({
+            id: users.id,
+            name: users.displayName,
+            email: users.email,
+            version: playerCredentials.version,
+          })
+          .from(users)
+          .innerJoin(playerCredentials, eq(users.id, playerCredentials.userId))
+          .where(
+            and(
+              eq(users.id, claims.sub),
+              eq(playerCredentials.version, claims.version as number),
+            ),
+          );
+        if (!player)
+          return reply.code(401).send({ error: "Please sign in again." });
+        return issueSession({ id: player.id, name: player.name, user: player });
+      }
       if (
         claims.provider !== "google" ||
         claims.emailVerified !== true ||

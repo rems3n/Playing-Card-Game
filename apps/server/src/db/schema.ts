@@ -43,6 +43,16 @@ export const users = pgTable(
   ],
 );
 
+// Keep credentials out of every user, friend and public profile query.
+export const playerCredentials = pgTable("player_credentials", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  passwordHash: text("password_hash").notNull(),
+  recoveryHash: text("recovery_hash").notNull(),
+  version: integer("version").notNull().default(1),
+});
+
 // ── Ratings (one row per user per game type) ──
 
 export const ratings = pgTable(
@@ -139,6 +149,9 @@ export const friendships = pgTable(
   "friendships",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    requestedBy: uuid("requested_by").references(() => users.id, {
+      onDelete: "cascade",
+    }),
     userAId: uuid("user_a_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
