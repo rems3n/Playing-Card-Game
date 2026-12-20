@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 enum SeatLayout {
   // Clockwise from the viewer. Align upper and lower rows independently.
@@ -12,7 +15,7 @@ enum SeatLayout {
     case 3: return CGPoint(x: i == 1 ? 0.25 : 0.75, y: 0)
     case 4:
       return [
-        CGPoint.zero, CGPoint(x: 1.0 / 6, y: 0.5), CGPoint(x: 0.5, y: 0),
+        CGPoint(x:0,y:0), CGPoint(x: 1.0 / 6, y: 0.5), CGPoint(x: 0.5, y: 0),
         CGPoint(x: 5.0 / 6, y: 0.5),
       ][i]
     default:
