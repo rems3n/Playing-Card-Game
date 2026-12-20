@@ -420,9 +420,7 @@ describe("Auction 45s on a phone", () => {
 
   it("names the only legal card and waits for a separate confirmation", () => {
     showTable({ myHand: [card, { rank: 9, suit: Suit.Clubs }] });
-    expect(
-      screen.getByText("Only the Ace of Spades can be played."),
-    ).toBeTruthy();
+    expect(screen.getByText("Tap the Ace of Spades")).toBeTruthy();
     const other = screen.getByRole("button", { name: "9 of Clubs" });
     expect((other as HTMLButtonElement).disabled).toBe(true);
     const ace = screen.getByRole("button", { name: "Ace of Spades, trump" });
@@ -437,6 +435,66 @@ describe("Auction 45s on a phone", () => {
     expect(transport.emit).toHaveBeenCalledExactlyOnceWith("game:play_card", {
       gameId: "test-game",
       card,
+    });
+  });
+
+  it("keeps the viewer at the bottom, the partner across and each card in its seat", () => {
+    const cards = initial().currentTrick.concat([{ seatIndex: 0, card }]);
+    showTable({
+      mySeat: 3,
+      phase: GamePhase.TrickResolution,
+      currentTrick: [],
+      lastTrick: {
+        sequence: 1,
+        roundNumber: 0,
+        trickNumber: 0,
+        winningSeat: 3,
+        cards,
+        points: 5,
+      },
+    });
+    const trick = within(screen.getByRole("group", { name: "Current trick" }));
+    expect(trick.getAllByRole("img")).toHaveLength(4);
+    for (const [label, place] of [
+      ["You, 5 of Spades, winner", "south"],
+      ["Player 1, 3 of Spades, led", "north"],
+      ["Player 2, 4 of Spades", "east"],
+      ["Player 0, Ace of Spades", "west"],
+    ]) {
+      expect(
+        trick.getByRole("img", { name: label }).getAttribute("data-seat"),
+      ).toBe(place);
+    }
+    expect(screen.getByRole("status").textContent).toBe("You won the trick");
+    fireEvent.click(screen.getByRole("button", { name: /^Scores,/ }));
+    expect(
+      within(screen.getByRole("dialog")).getByText(/First to 120/),
+    ).toBeTruthy();
+  });
+  it("shows the missed bid and net points without repeating the roster", () => {
+    const players = initial().players;
+    players[0].tricksWon = 3;
+    players[1].tricksWon = 2;
+    showTable({
+      phase: GamePhase.RoundScoring,
+      players,
+      declarerSeat: 0,
+      contract: 30,
+      roundScores: [-30, 10, -30, 10],
+      highTrumpSeat: 0,
+      highTrumpCard: card,
+    });
+    const recap = within(screen.getByRole("region", { name: "Hand results" }));
+    expect(recap.getByText("Bid missed")).toBeTruthy();
+    expect(recap.getByText("You bid 30 · Took 20")).toBeTruthy();
+    expect(recap.getByText("-30")).toBeTruthy();
+    expect(recap.getByText("+10")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Current trick" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Players" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Deal next hand/ }));
+    expect(transport.emit).toHaveBeenCalledExactlyOnceWith("game:deal_next", {
+      gameId: "test-game",
+      roundNumber: 0,
     });
   });
 
