@@ -6,6 +6,9 @@ args=(-quiet -project CardArena.xcodeproj -scheme CardArena -destination "platfo
 if [ "$1" = build ]; then
   xcrun simctl boot "$phone" || xcrun simctl bootstatus "$phone"
   xcodebuild "${args[@]}" build-for-testing
+  plist=build/Derived/Build/Products/Debug-iphonesimulator/CardArena.app/Info.plist
+  [[ "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" == "Com.cardarena1212.app" ]]
+  [[ "$(plutil -extract CFBundleDisplayName raw -o - "$plist")" == "Gusty’s Cards" ]]
 else
   xcodebuild "${args[@]:1}" -resultBundlePath build/Simulator.xcresult test-without-building
   xcrun xcresulttool get test-results summary --path build/Simulator.xcresult > build/tests.json

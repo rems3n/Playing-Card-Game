@@ -6,7 +6,7 @@ set -euo pipefail
 : "${ASC_PRIVATE_KEY:?Set the App Store Connect key contents in ios-beta}"
 : "${ASC_ISSUER_ID:?Set the App Store Connect issuer ID in ios-beta}"
 : "${APPLE_TEAM_ID:?Set the developer team identifier in ios-beta}"
-BUNDLE_ID=${BUNDLE_ID:-com.cardarena.app}
+BUNDLE_ID=${BUNDLE_ID:-Com.cardarena1212.app}
 umask 077
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT

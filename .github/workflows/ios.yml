@@ -1,4 +1,4 @@
-name: CardArena iPhone
+name: Gusty’s Cards iPhone
 on:
   push:
     branches: [feature/cardarena-ios, main]
@@ -13,6 +13,27 @@ defaults:
   run:
     working-directory: apps/ios
 jobs:
+  setup:
+    if: github.ref == 'refs/heads/feature/cardarena-ios' && startsWith(github.event.head_commit.message, '[ios-setup] ')
+    environment: ios-beta
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 3
+    steps:
+      - name: Check Apple configuration without signing or uploading
+        working-directory: .
+        env:
+          HAS_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          HAS_ISSUER: ${{ secrets.ASC_ISSUER_ID != '' }}
+          HAS_KEY: ${{ secrets.ASC_PRIVATE_KEY != '' }}
+          HAS_TEAM: ${{ secrets.APPLE_TEAM_ID != '' || vars.APPLE_TEAM_ID != '' }}
+          HAS_OVERRIDE: ${{ vars.BUNDLE_ID != '' && vars.BUNDLE_ID != 'Com.cardarena1212.app' }}
+        run: |
+          [[ "$HAS_KEY_ID" == true ]] || echo "::warning::Missing ASC_KEY_ID"
+          [[ "$HAS_ISSUER" == true ]] || echo "::warning::Missing ASC_ISSUER_ID"
+          [[ "$HAS_KEY" == true ]] || echo "::warning::Missing ASC_PRIVATE_KEY"
+          [[ "$HAS_TEAM" == true ]] || echo "::warning::Missing APPLE_TEAM_ID"
+          [[ "$HAS_OVERRIDE" == false ]] || echo "::warning::Check BUNDLE_ID override against the Apple app"
   validate:
     runs-on: macos-26
     timeout-minutes: 35
@@ -44,5 +65,5 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
           BUNDLE_ID: ${{ vars.BUNDLE_ID }}

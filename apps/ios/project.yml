@@ -26,12 +26,12 @@ targets:
       - package: LiveKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.cardarena.app
+        PRODUCT_BUNDLE_IDENTIFIER: Com.cardarena1212.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: build/Info.plist
       properties:
-        CFBundleDisplayName: CardArena
+        CFBundleDisplayName: Gusty’s Cards
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSMicrophoneUsageDescription: Record a voice note or speak on a call at your table.
@@ -39,7 +39,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
-          - CFBundleURLName: CardArena invitation
+          - CFBundleURLName: Gusty’s Cards invitation
             CFBundleURLSchemes: [cardarena]
   CardArenaUITests:
     type: bundle.ui-testing
@@ -49,7 +49,7 @@ targets:
       - target: CardArena
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.cardarena.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: Com.cardarena1212.app.uitests
         TEST_TARGET_NAME: CardArena
 schemes:
   CardArena:

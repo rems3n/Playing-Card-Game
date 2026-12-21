@@ -45,7 +45,7 @@ struct Notice: ViewModifier {
   @EnvironmentObject var arena: Arena
   func body(content: Content) -> some View {
     content.alert(
-      "CardArena",
+      "Gusty’s Cards",
       isPresented: Binding(get: { arena.notice != nil }, set: { if !$0 { arena.notice = nil } })
     ) {
       Button("OK") { arena.notice = nil }
@@ -135,7 +135,7 @@ struct Home: View {
       VStack(alignment: .leading, spacing: 18) {
         HStack {
           VStack(alignment: .leading, spacing: 6) {
-            Text("CARD ARENA").tracking(2.5).font(.caption.bold()).foregroundStyle(Color.honey)
+            Text("GUSTY’S CARDS").tracking(2.5).font(.caption.bold()).foregroundStyle(Color.honey)
             Text(mode == 1 ? "Join a game" : game.name).font(
               .system(.largeTitle, design: .serif).bold()
             ).minimumScaleFactor(0.72).lineLimit(1)

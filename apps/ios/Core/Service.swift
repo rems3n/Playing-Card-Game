@@ -58,7 +58,7 @@ struct Service {
     let (data, response) = try await session.data(for: req)
     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
       let failure = try? JSONDecoder().decode(ServerFailure.self, from: data)
-      throw Problem(failure?.error ?? "Couldn’t reach CardArena. Try again.")
+      throw Problem(failure?.error ?? "Couldn’t reach Gusty’s Cards. Try again.")
     }
     if let receive {
       let responseCookies = http.value(forHTTPHeaderField: "Set-Cookie") ?? ""
