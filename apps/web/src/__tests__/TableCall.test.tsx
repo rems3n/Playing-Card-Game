@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { videoRect } from "../components/game/VideoDock";
+import { resizeVideo, videoRect } from "../components/game/VideoDock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -215,6 +215,17 @@ describe("the table call", () => {
         expect(r.height).toBeGreaterThanOrEqual(44);
       }
     }
+  });
+
+  it("resizes from the original corner and stays above the hand", () => {
+    const area = { width: 320, height: 240, row: 80 };
+    const slot = { left: 64, width: 120 };
+    const start = videoRect(area, slot, {});
+    const resized = resizeVideo(area, start, 40, -10);
+    expect(videoRect(area, slot, resized)).toEqual({ left: 64, top: 0, width: 160, height: 70 });
+    expect(videoRect(area, slot, resizeVideo(area, start, 500, 500)))
+      .toEqual({ left: 0, top: 0, width: 320, height: 240 });
+    expect(videoRect({ ...area, height: 60 }, slot, resized).height).toBe(60);
   });
 
   it("keeps both feeds on the table, with independent view controls and no device changes", async () => {

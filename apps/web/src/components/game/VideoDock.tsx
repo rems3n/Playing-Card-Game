@@ -6,7 +6,7 @@ import { Dialog } from "../Dialog";
 
 type Size = "Minimize" | "Small" | "Regular" | "Large" | "Maximize";
 type Position = { x: number; y: number };
-type Placement = { size?: Size; position?: Position };
+type Placement = { size?: Size; custom?: { width: number; height: number }; position?: Position };
 export type VideoLayout = Record<string, Placement>;
 type Area = { width: number; height: number; row: number; focusWidth?: number; focusHeight?: number };
 const clamp = (value: number, limit: number) => Math.max(0, Math.min(value, limit));
@@ -28,10 +28,24 @@ export function videoRect(area: Area, slot: { left: number; width: number }, pla
     Regular: [slot.width, area.row], Large: [204, 150], Maximize: [area.focusWidth ?? area.width, area.focusHeight ?? area.height],
   }[placement.size ?? "Regular"];
   if (placement.size === "Maximize") return { width: w, height: h, left: 0, top: 0 };
-  const width = Math.min(w, area.width), height = Math.min(h, area.height);
+  const custom = placement.size === "Minimize" ? undefined : placement.custom;
+  const width = Math.min(custom?.width ?? w, area.width);
+  const height = Math.min(custom?.height ?? h, area.height);
   const dx = area.width - width, dy = area.height - height;
   const left = placement.position ? placement.position.x * dx : slot.left + (slot.width - width) / 2;
   return { width, height, left: clamp(left, dx), top: clamp((placement.position?.y ?? 0) * dy, dy) };
+}
+
+export function resizeVideo(area: Area, start: ReturnType<typeof videoRect>, dx: number, dy: number): Placement {
+  const width = Math.min(area.width, Math.max(76, start.width + dx));
+  const height = Math.min(area.height, Math.max(56, start.height + dy));
+  return {
+    custom: { width, height },
+    position: {
+      x: clamp(start.left / Math.max(1, area.width - width), 1),
+      y: clamp(start.top / Math.max(1, area.height - height), 1),
+    },
+  };
 }
 
 function WindowTile({ person, area, slot, placement, update, focus, front, attach }: {
@@ -40,7 +54,7 @@ function WindowTile({ person, area, slot, placement, update, focus, front, attac
   focus: () => void; front: boolean; attach: MediaController["attachVideo"];
 }) {
   const [menu, setMenu] = useState(false);
-  const drag = useRef<{id: number; x: number; y: number; left: number; top: number} | null>(null);
+  const drag = useRef<{id: number; x: number; y: number; left: number; top: number; resize?: typeof frame} | null>(null);
   const moved = useRef(false);
   const name = person.isLocal ? "You" : person.displayName;
   const mini = placement.size === "Minimize", full = placement.size === "Maximize";
@@ -50,12 +64,12 @@ function WindowTile({ person, area, slot, placement, update, focus, front, attac
   useEffect(() => () => window.clearTimeout(pendingTap.current), []);
   function activate() {
     focus();
-    if (mini || full) choose({ ...placement, size: "Regular" });
+    if (mini || full) choose({ ...placement, size: undefined });
     else setMenu(true);
   }
   const title = "video-options-" + person.seatIndex;
   return <>
-    <button type="button" aria-haspopup="dialog" data-size={placement.size ?? "Regular"}
+    <button type="button" aria-haspopup="dialog" data-size={placement.size ?? (placement.custom ? "Custom" : "Regular")}
       className={"vc-tile" + (person.speaking ? " vc-speaking" : "")}
       style={{ ...frame, zIndex: front ? 4 : 1 }}
       aria-label={name + " video, " + (mini || full ? "restore" : "move or resize")}
@@ -66,7 +80,8 @@ function WindowTile({ person, area, slot, placement, update, focus, front, attac
         focus();
         if (full) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left: frame.left, top: frame.top };
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left: frame.left, top: frame.top,
+          resize: e.target instanceof Element && e.target.closest(".vc-grip") ? frame : undefined };
       }}
       onPointerMove={e => {
         const start = drag.current;
@@ -74,6 +89,10 @@ function WindowTile({ person, area, slot, placement, update, focus, front, attac
         const dx = e.clientX - start.x, dy = e.clientY - start.y;
         if (!moved.current && Math.hypot(dx, dy) < 5) return;
         moved.current = true;
+        if (start.resize) {
+          update(resizeVideo(area, start.resize, dx, dy));
+          return;
+        }
         update({ ...placement, position: {
           x: clamp((start.left + dx) / Math.max(1, area.width - frame.width), 1),
           y: clamp((start.top + dy) / Math.max(1, area.height - frame.height), 1),
@@ -93,16 +112,21 @@ function WindowTile({ person, area, slot, placement, update, focus, front, attac
         if (!e.detail || !moved.current) activate();
       }}>
       {!mini && <Feed person={person} attach={attach} />}
-      <span className="vc-caption"><b>{name}</b><span aria-hidden>{mini ? "+" : full ? "↙" : "•••"}</span></span>
+      <span className="vc-caption"><b>{name}</b><span aria-hidden>{mini ? "+" : full ? "↙" : ""}</span></span>
+      {!mini && !full && <span className="vc-grip" aria-hidden="true" title="Drag to resize">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M4 16 16 4M11 16l5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </span>}
     </button>
     {menu && <Dialog open onClose={() => setMenu(false)} titleId={title}>
       <section className="vc-sheet">
         <h2 id={title}>{name} · Video size</h2>
-        <p>Drag to move. Tap a minimized or maximized video to restore it.</p>
+        <p>Drag the corner to resize or the video to move. Tap a minimized or maximized video to restore it.</p>
         <div className="vc-grid">
           {(["Small", "Regular", "Large", "Maximize", "Minimize"] as Size[]).map(size =>
-            <button key={size} aria-pressed={(placement.size ?? "Regular") === size}
-              onClick={() => choose({ ...placement, size })}>{size}</button>)}
+            <button key={size} aria-pressed={(placement.size ?? (placement.custom ? "Custom" : "Regular")) === size}
+              onClick={() => choose({ position: placement.position, size, custom: size === "Minimize" || size === "Maximize" ? placement.custom : undefined })}>{size}</button>)}
           <button onClick={() => choose({})}>Return to row</button>
           <button onClick={() => choose({ ...placement, position: { x: 0, y: 0 } })}>Move left</button>
           <button onClick={() => choose({ ...placement, position: { x: 1, y: 0 } })}>Move right</button>
@@ -168,7 +192,7 @@ export function VideoDock({ media, layout, change }: {
   const step = Math.min(148, Math.max(90, area.row * 1.55), width / group.length);
   const start = (width - group.length * step) / 2;
   return <div className="vc-row" ref={row} role="group" aria-label="Table videos">
-    {area.width > 0 && group.map((p, i) => <WindowTile key={p.identity} person={p} area={area}
+    {area.width > 0 && group.map((p, i) => <WindowTile key={p.identity} person={p} area={{ ...area, width }}
       slot={{ left: start + step * i + 2, width: step - 4 }} placement={layout[p.identity] ?? {}}
       update={next => change(p.identity, next)} focus={() => setFront(p.identity)}
       front={front === p.identity} attach={media.attachVideo} />)}

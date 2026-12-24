@@ -87,3 +87,15 @@ button.vc-trigger[data-live=true], .ca-table > header > button.vc-trigger[data-l
   .ca-table:has(.vc-row) .ca-body { gap: 3px }
   .vc-row { height: 56px; margin-block: 0 }
 }
+
+.vc-row .vc-tile .vc-grip {
+  position: absolute; bottom: 0; right: 0; display: flex;
+  align-items: flex-end; justify-content: flex-end; padding: 0 4px 3px 0;
+  width: 36px; height: 36px; cursor: nwse-resize; touch-action: none;
+  pointer-events: auto; color: white;
+}
+.vc-tile:has(.vc-grip) .vc-caption { padding-right: 26px }
+.vc-grip:hover, .vc-grip:active { color: #ffda82 }
+@media (pointer: coarse) {
+  .vc-row .vc-tile .vc-grip { width: 44px; height: 44px }
+}
