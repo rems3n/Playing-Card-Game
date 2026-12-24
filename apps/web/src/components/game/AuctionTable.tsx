@@ -25,10 +25,12 @@ export function AuctionTable({
   state: s,
   saved,
   call,
+  toggleCall,
 }: {
   state: State;
   saved?: boolean;
   call: ReactNode;
+  toggleCall: () => void;
 }) {
   const {
     gameId,
@@ -276,6 +278,7 @@ export function AuctionTable({
               ))
             )}
           </button>
+          {call}
           <TableChat
             gameId={gameId}
             me={me}
@@ -306,6 +309,7 @@ export function AuctionTable({
           </div>
         )}
         {warnings}
+        <div data-video-slot="" />
         <div className="ca-body" data-finished={finished}>
           <div className="ca-center">
             {finished ? (
@@ -756,7 +760,7 @@ export function AuctionTable({
               Auto-deal next hand for everyone
             </label>
           )}
-          {call}
+          {call && <button onClick={() => { setMenu(false); toggleCall(); }}>Video &amp; audio call</button>}
           <button
             onClick={() => {
               setMenu(false);

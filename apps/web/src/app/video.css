@@ -1,0 +1,89 @@
+/* The shelf is part of the table. Only its videos can move over the felt. */
+[data-video-slot] { flex: none; min-width: 0 }
+[data-video-slot]:empty { display: none }
+.vc-trigger, .ca-table > header > button.vc-trigger {
+  display: inline-flex; flex: none; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; min-width: 48px; min-height: 44px;
+  border: 1px solid #ffffff60; background: #ffffff12; color: white;
+  border-radius: 14px; padding: 3px 6px; font: 650 14px/1.1 system-ui;
+}
+button.vc-trigger[data-live=true], .ca-table > header > button.vc-trigger[data-live=true] {
+  color: #11392f; background: #ffda82;
+}
+.vc-row { position: relative; height: clamp(60px, 10dvh, 104px); margin-block: 3px; }
+.vc-row button.vc-tile, .vc-row button.vc-next {
+  position: absolute; display: flex; align-items: center; justify-content: center;
+  border: 1px solid #ffffff70; color: white; background: #062622;
+  border-radius: 12px; overflow: hidden; box-shadow: 0 3px 8px #041e1950;
+  padding: 0; font: 600 14px/1.2 system-ui; min-width: 0;
+}
+.vc-row button.vc-tile { cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none }
+.vc-row button.vc-tile:active { cursor: grabbing }
+.vc-row button.vc-speaking { border: 2px solid #ffda82 }
+.vc-row button.vc-next { right: 0; top: 0; height: 100%; width: 44px; z-index: 5; font-size: 26px; flex-direction: column }
+.vc-row button.vc-next small { font-size: 13px }
+.vc-tile * { pointer-events: none }
+.vc-tile video { object-fit: cover; width: 100%; height: 100% }
+.vc-tile[data-size=Maximize] video { object-fit: contain }
+.vc-self { transform: scaleX(-1) }
+.vc-caption {
+  position: absolute; bottom: 0; width: 100%; display: flex; align-items: center;
+  justify-content: space-between; gap: 4px; padding: 3px 6px;
+  background: #001e19bf; text-align: left;
+}
+.vc-caption b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.vc-tile[data-size=Minimize] .vc-caption { height: 100% }
+.vc-tile[data-size=Minimize] .vc-caption span { font-size: 22px }
+.native-dialog:has(.vc-sheet) { overflow: auto; overscroll-behavior: contain; background: #fffdf6 }
+.native-dialog > section.vc-sheet {
+  background: #fffdf6; color: #11392f; padding: 0 18px 18px;
+  font: 500 16px/1.4 system-ui; text-align: left; max-height: none; overflow: visible;
+}
+.vc-heading {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center;
+  justify-content: space-between; gap: 6px; background: #fffdf6; padding: 12px 0;
+  border-bottom: 1px solid #cddbd2;
+}
+.vc-sheet h2 { font: bold 22px/1.15 system-ui; margin: 0 }
+.vc-sheet > h2 { padding-top: 18px }
+.vc-sheet p { margin: 10px 0; font-size: 16px; color: #355549 }
+.vc-sheet .media-status { font-weight: bold }
+.vc-sheet .media-body, .vc-sheet .vc-join { display: grid; gap: 10px; min-width: 0 }
+.vc-sheet .media-body > *, .vc-sheet .vc-join > * { min-width: 0; margin: 0 }
+.vc-sheet .media-tiles { grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); max-height: 38dvh }
+.vc-sheet .media-tile { width: 100%; max-height: 32dvh }
+.vc-sheet .media-tile.pinned { grid-column: 1 / -1 }
+.vc-sheet .media-controls { display: flex; flex-wrap: wrap; gap: 8px }
+.vc-sheet .media-controls button { flex: 1 1 auto }
+.vc-sheet button:not(.media-tile), .vc-choice {
+  border-radius: 12px; border: 1px solid #bdcfc2; background: #eff5ee;
+  color: #174332; padding: 10px; min-height: 46px; font: 650 16px/1.2 system-ui;
+  white-space: normal; cursor: pointer;
+}
+.vc-sheet button.primary, .vc-sheet .vc-grid button[aria-pressed=true] { background: #14543d; color: white }
+.vc-sheet .media-controls .media-leave { background: #ffebe4; color: #952d17; border-color: #efbba9 }
+.vc-sheet .media-controls button[aria-pressed=true]:not(.media-leave) { background: #ffda82; color: #11392f }
+.vc-sheet .media-output { width: 100% }
+.vc-sheet .media-output select { min-height: 44px; min-width: 0 }
+.vc-choice { display: flex; align-items: center; gap: 10px; background: white; min-height: 54px }
+.vc-choice input { width: 24px; height: 24px; accent-color: #14543d }
+.vc-choice strong { margin-left: auto }
+.vc-choice:has(:checked) { background: #d6eedc; border-color: #14543d }
+.vc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.vc-sheet :focus-visible, .vc-row button:focus-visible { outline: 3px solid #ea9e20; outline-offset: 1px }
+@media (max-width: 450px) {
+  .auction .ca-table > header:has(.vc-trigger) > button { min-width: 44px; padding-inline: 4px }
+  .auction .ca-table > header:has(.vc-trigger) > .ca-score { gap: 4px; padding: 0 }
+  .auction .ca-table > header:has(.vc-trigger) > .ca-pairs { gap: 2px; padding: 0; font-size: 14px }
+  .ca-pairs span { display: block; width: 33% }
+}
+@media (max-width: 359px) {
+  .auction .ca-table:has(.vc-trigger) { padding-inline: 5px }
+  .auction .ca-table > header:has(.vc-trigger) > button { font-size: 14px }
+}
+@media (max-height: 680px) {
+  .ca-table:has(.vc-row) { gap: 2px }
+  .ca-table:has(.vc-row) .ca-center:has(.ca-trick) { min-height: 175px }
+  .ca-table:has(.vc-row) .ca-body { gap: 3px }
+  .vc-row { height: 56px; margin-block: 0 }
+}

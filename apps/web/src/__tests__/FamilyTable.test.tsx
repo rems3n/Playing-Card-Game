@@ -421,19 +421,18 @@ describe("compact table menu", () => {
     render(<GameBoard />);
     // A phone never draws the call panel until it is opened, so the entry has
     // to be on the table or nobody finds it.
-    const call = screen.getByRole("button", { name: "Join the table call" });
+    const call = screen.getByRole("button", { name: "Video and audio call" });
     expect(call.getAttribute("aria-expanded")).toBe("false");
     await user.click(call);
-    const open = screen.getByRole("button", { name: "Hide the table call" });
-    expect(open.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByLabelText("Table call").className).toContain("open");
-    await user.click(open);
-    expect(screen.getByLabelText("Table call").className).not.toContain("open");
+    expect(call.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("dialog", {name: "Video & audio"})).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     cleanup();
     mediaEnabled.value = false;
     render(<GameBoard />);
-    expect(screen.queryByRole("button", { name: /table call/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Video and audio call/i })).toBeNull();
     mediaEnabled.value = false;
   });
   it("offers a call from the table menu only where the server has one", async () => {
@@ -441,17 +440,16 @@ describe("compact table menu", () => {
     mediaEnabled.value = false;
     render(<GameBoard />);
     await user.click(screen.getByRole("button", { name: /Table menu/i }));
-    expect(screen.queryByRole("button", { name: /^Call$/ })).toBeNull();
-    expect(screen.queryByLabelText("Table call")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Video & audio call$/ })).toBeNull();
+    expect(screen.queryByLabelText("Video and audio call")).toBeNull();
 
     cleanup();
     mediaEnabled.value = true;
     render(<GameBoard />);
     await user.click(screen.getByRole("button", { name: /Table menu/i }));
-    // Scoped to the menu: the panel's own toggle is also called Call.
     const menu = screen.getByRole("dialog");
-    expect(within(menu).getByRole("button", { name: /^Call$/ })).toBeTruthy();
-    expect(screen.getByLabelText("Table call")).toBeTruthy();
+    expect(within(menu).getByRole("button", { name: /^Video & audio call$/ })).toBeTruthy();
+    expect(screen.getByLabelText("Video and audio call")).toBeTruthy();
     mediaEnabled.value = false;
   });
 });

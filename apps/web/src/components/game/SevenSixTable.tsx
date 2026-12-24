@@ -35,13 +35,11 @@ export function SevenSixTable({
   state: s,
   saved,
   call,
-  callOpen,
   toggleCall,
 }: {
   state: State;
   saved?: boolean;
   call: ReactNode;
-  callOpen: boolean;
   toggleCall: () => void;
 }) {
   const {
@@ -193,20 +191,9 @@ export function SevenSixTable({
           >
             Scores · {scores[me]} pts <span aria-hidden>⌄</span>
           </button>
-          {call && (
-            <button
-              aria-label={
-                callOpen ? "Hide the table call" : "Join the table call"
-              }
-              aria-expanded={callOpen}
-              onClick={toggleCall}
-            >
-              Call
-            </button>
-          )}
+          {call}
           <TableChat gameId={gameId} me={me} yourTurn={mine} />
         </header>
-        {call && <div className="ss-call">{call}</div>}
         {!finished && (
           <div className="ca-info">
             <span>
@@ -236,6 +223,7 @@ export function SevenSixTable({
           </div>
         )}
         {warnings}
+        <div data-video-slot="" />
         <div className="ca-body" data-finished={finished}>
           <div className="ca-center">
             {finished ? (
@@ -503,7 +491,7 @@ export function SevenSixTable({
                       toggleCall();
                     }}
                   >
-                    Call
+                    Video &amp; audio call
                   </button>
                 )}
                 <button onClick={() => setPanel("rules")}>

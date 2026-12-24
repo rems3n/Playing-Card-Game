@@ -605,16 +605,6 @@
 .ca-help {
   color: #35584c;
 }
-.ca-sheet .media-panel:not(.open):not(.in-call),
-.ca-sheet .media-panel .media-toggle,
-.ca-sheet .media-panel.in-call:not(.open) {
-  display: flex;
-  position: static;
-}
-.ca-sheet .media-panel.open {
-  position: static;
-  max-height: none;
-}
 .ca-sheet .ca-emoji button {
   min-height: 44px;
 }

@@ -4,6 +4,7 @@ import "./auction.css";
 import "./seven-six.css";
 import "./readability.css";
 import "./players.css";
+import "./video.css";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Sidebar } from "@/components/Sidebar";
 

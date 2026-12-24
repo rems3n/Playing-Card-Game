@@ -1,5 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Dialog } from "../Dialog";
+import { Feed, VideoDock, type VideoLayout } from "./VideoDock";
 import type { MediaParticipant } from "@card-game/shared-types";
 import type { MediaController } from "@/hooks/useMedia";
 
@@ -16,13 +19,6 @@ function Tile({
   onPin: () => void;
   attachVideo: MediaController["attachVideo"];
 }) {
-  const video = useRef<HTMLVideoElement | null>(null);
-  useEffect(() => {
-    const element = video.current;
-    if (!element || !person.cameraOn) return;
-    attachVideo(person.identity, element);
-    return () => attachVideo(person.identity, null);
-  }, [attachVideo, person.identity, person.cameraOn]);
   const state =
     person.connection === "reconnecting"
       ? "Reconnecting"
@@ -42,15 +38,14 @@ function Tile({
       onClick={onPin}
     >
       {person.cameraOn ? (
-        <video ref={video} autoPlay playsInline muted={person.isLocal} />
+        <Feed person={person} attach={attachVideo} />
       ) : (
         <span className="media-initial" aria-hidden>
           {person.displayName[0]}
         </span>
       )}
       <span className="media-tile-name">
-        {person.displayName}
-        {person.isLocal && <small> (you)</small>}
+        {person.isLocal ? "You" : person.displayName}
       </span>
       <span className="media-tile-state">
         {person.mutedForMe ? (
@@ -76,13 +71,6 @@ function Tile({
   );
 }
 
-/**
- * Audio and video beside the table.
- *
- * It never sits over the hand, the bidding controls or the next-hand button:
- * on a phone it is a bottom sheet the player opens and closes, and it is closed
- * by default. Every failure shows here and leaves the card game running.
- */
 export function MediaPanel({
   media,
   currentPlayerSeat,
@@ -103,30 +91,53 @@ export function MediaPanel({
     media.status === "connecting" ||
     media.status === "reconnecting";
 
-  if (media.status === "unavailable" && !media.error) return null;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [layout, setLayout] = useState<VideoLayout>({});
+  const [hidden, setHidden] = useState(false);
+  const close = () => {
+    setVideo(false);
+    setAudio(false);
+    onOpenChange(false);
+  };
+  useEffect(() => {
+    setSlot(trigger.current?.closest(".ca-table, .game-page")?.querySelector<HTMLElement>("[data-video-slot]") ?? null);
+  }, [inCall]);
+  useEffect(() => {
+    if (inCall) return;
+    setLayout({});
+    setHidden(false);
+    setPinned(null);
+  }, [inCall]);
 
-  return (
-    <section
-      className={`media-panel${open ? " open" : ""}${inCall ? " in-call" : ""}`}
-      aria-label="Table call"
-      data-status={media.status}
-    >
-      <div className="media-heading">
-        <button
-          type="button"
-          className="button secondary media-toggle"
-          aria-expanded={open}
-          onClick={() => onOpenChange(!open)}
-        >
-          {open ? "Hide call" : inCall ? "Show call" : "Call"}
-          {inCall && media.participants.length > 0 && (
-            <span className="media-count" aria-hidden>
-              {media.participants.length}
-            </span>
-          )}
-        </button>
-        {open && (
-          <p className="media-status" role="status">
+  useEffect(() => {
+    if (media.cameraOn) setHidden(false);
+  }, [media.cameraOn]);
+
+  if (media.status === "unavailable" && !media.error) return null;
+  const warning = !!media.error || media.audioBlocked;
+  const label = inCall ? "Video and audio call, camera " + (media.cameraOn ? "on" : "off") +
+    ", microphone " + (media.microphoneOn ? "on" : "off") : "Video and audio call";
+  return <>
+    <button ref={trigger} type="button" className="vc-trigger" aria-haspopup="dialog"
+      aria-label={label + (warning ? ", needs attention" : "")} aria-expanded={open}
+      data-live={inCall} onClick={() => onOpenChange(true)}>
+      <svg aria-hidden width="20" height="17" viewBox="0 0 24 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+        <rect x="1" y="4" width="14" height="12" rx="3"/><path d="M15 8l7-4v12l-7-4Z"/>
+        {inCall && !media.cameraOn && <path d="M3 1l16 18"/>}
+      </svg>
+      <span>{warning ? "Check" : media.cameraOn ? "Live" : inCall ? "Audio" : "Video"}</span>
+    </button>
+    {slot && inCall && !hidden && !open && createPortal(
+      <VideoDock media={media} layout={layout}
+        change={(id, next) => setLayout(old => ({ ...old, [id]: next }))} />, slot)}
+    {open && createPortal(<Dialog open titleId="vc-title" onClose={close}>
+      <section className="vc-sheet">
+        <div className="vc-heading">
+          <h2 id="vc-title">Video &amp; audio</h2>
+          <button onClick={close}>{inCall ? "Back to table" : "Close"}</button>
+        </div>
+        <p className="media-status" role="status">
             {media.status === "connected"
               ? `${media.participants.length} in the call`
               : media.status === "connecting"
@@ -139,9 +150,6 @@ export function MediaPanel({
                       ? "The call is not connected"
                       : "You are not in the call"}
           </p>
-        )}
-      </div>
-      {open && (
         <div className="media-body">
           {media.error && (
             <p className="notice media-error" role="alert">
@@ -198,7 +206,7 @@ export function MediaPanel({
                   aria-pressed={media.cameraOn}
                   onClick={media.toggleCamera}
                 >
-                  {media.cameraOn ? "Camera off" : "Camera on"}
+                  {media.cameraOn ? "Stop video" : "Start video"}
                 </button>
                 {media.audioOutputs.length > 1 && (
                   <label className="media-output">
@@ -238,20 +246,25 @@ export function MediaPanel({
                     : `Silence ${pinnedPerson.displayName} for me`}
                 </button>
               )}
-              <p className="media-note">
-                Leaving the call keeps your seat at the table.
-              </p>
+              <div className="vc-grid">
+                <button onClick={() => setHidden(!hidden)}>{hidden ? "Show table videos" : "Hide table videos"}</button>
+                <button onClick={() => { setLayout({}); setHidden(false); }}>Reset video layout</button>
+              </div>
+              <p>On the table, drag a video to move it or tap to resize it. Hiding videos keeps your camera and microphone settings unchanged.</p>
+              <p className="media-note">Leaving the call keeps your seat at the table.</p>
             </>
           ) : (
-            <div className="media-controls">
-              <label className="media-choice">
+            <div className="vc-join">
+              <p>Join the players at this table. Leave both off to listen only.</p>
+              <label className="vc-choice">
                 <input type="checkbox" checked={video} onChange={e => setVideo(e.target.checked)} />
-                Camera
+                Camera <strong aria-hidden>{video ? "On" : "Off"}</strong>
               </label>
-              <label className="media-choice">
+              <label className="vc-choice">
                 <input type="checkbox" checked={audio} onChange={e => setAudio(e.target.checked)} />
-                Microphone
+                Microphone <strong aria-hidden>{audio ? "On" : "Off"}</strong>
               </label>
+              <p>{video ? audio ? "Players will see and hear you." : "Players will see you. Your microphone will be off." : audio ? "Players will hear you. Your camera will be off." : "Players won’t see or hear you."}</p>
               <button
                 type="button"
                 className="button primary"
@@ -262,12 +275,12 @@ export function MediaPanel({
                   setAudio(false);
                 }}
               >
-                {video ? "Join with video" : "Join the call"}
+                {video ? "Join with video" : audio ? "Join with audio" : "Join to listen"}
               </button>
             </div>
           )}
         </div>
-      )}
-    </section>
-  );
+      </section>
+    </Dialog>, document.body)}
+  </>;
 }

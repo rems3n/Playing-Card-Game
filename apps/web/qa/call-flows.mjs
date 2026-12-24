@@ -44,7 +44,7 @@ async function newPlayer(name, viewport) {
 }
 async function hydrated(page) {
   await page.waitForFunction(() => {
-    const b = [...document.querySelectorAll(".mode-switch button")].find((e) => e.textContent.includes("friends"));
+    const b = [...document.querySelectorAll(".mode-switch button")].find((e) => e.textContent.includes("Host"));
     if (!b) return false;
     if (b.getAttribute("aria-pressed") === "true") return true;
     b.click();
@@ -92,6 +92,7 @@ const overlaps = (a, c) => a && c && Math.min(a.right, c.right) > Math.max(a.x, 
 const host = await newPlayer("host", { width: 1280, height: 860 });
 await host.page.goto(BASE + "/", { waitUntil: "load" });
 await hydrated(host.page);
+await host.page.getByLabel("Players").selectOption("2");
 await host.page.getByLabel("Your name").fill("Ada");
 await host.page.getByRole("button", { name: /Create a private table/i }).click();
 await host.page.waitForURL(/\/room\/[\w-]+/, { timeout: 30000 });
@@ -105,36 +106,30 @@ await guest.page.waitForTimeout(2500);
 const guestName = guest.page.getByLabel("Your name");
 if (await guestName.count()) {
   await guestName.fill("Bo");
-  await guest.page.getByRole("button", { name: "Update name" }).click();
-  await guest.page.waitForTimeout(1000);
-}
-for (const p of [host, guest]) {
-  await p.page.getByRole("button", { name: "I'm ready" }).click();
-  await p.page.waitForTimeout(600);
+  await guest.page.getByRole("button", { name: "Join and mark me ready" }).click();
+} else {
+  await guest.page.getByRole("button", { name: /I.m ready/ }).click();
 }
 await host.page.getByRole("button", { name: /Start game/ }).click();
 await host.page.waitForURL(/\/game\/[\w-]+/, { timeout: 30000 });
 await guest.page.waitForURL(/\/game\/[\w-]+/, { timeout: 30000 });
-for (const p of [host, guest]) await p.page.locator(".game-page").waitFor({ timeout: 30000 });
+for (const p of [host, guest]) await p.page.locator(".ca-table").waitFor({ timeout: 30000 });
 await guest.page.waitForTimeout(1500);
 
 // ── Both join the call with camera and microphone on ─────────────────────
-await host.page.locator(".media-panel .media-toggle").click();
-await guest.page.getByRole("button", { name: "Join the table call" }).click();
 for (const p of [host, guest]) {
-  await p.page.getByRole("button", { name: /Join the call/ }).click();
+  await p.page.getByRole("button", { name: "Video and audio call" }).click();
+  await p.page.getByRole("button", { name: "Join to listen" }).click();
 }
-// The count lives on the header button on a phone and in the status line on
-// desktop; either way both sides must agree there are two people.
 const inCall = (page) => page.evaluate(() => {
-  const text = [...document.querySelectorAll(".media-status, .media-count, .media-tile")].map((e) => e.textContent).join(" ");
+  const text = [...document.querySelectorAll(".media-status, .media-tile")].map((e) => e.textContent).join(" ");
   return /2 in the call|\b2\b/.test(text) || document.querySelectorAll(".media-tile").length >= 2;
 });
 for (const p of [host, guest]) {
   await p.page.waitForFunction(() => document.querySelectorAll(".media-tile").length >= 2, null, { timeout: 30000 }).catch(() => {});
   check(await inCall(p.page), `${p.name} sees 2 in the call`);
   await p.page.getByRole("button", { name: "Unmute" }).click();
-  await p.page.getByRole("button", { name: "Camera on" }).click();
+  await p.page.getByRole("button", { name: "Start video" }).click();
 }
 
 // Video arrives...
@@ -162,58 +157,38 @@ for (const p of [host, guest]) {
 
 // ── The phone layout with two videos up ──────────────────────────────────
 const g = guest.page;
-const scrollX = await g.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
-const scrollY = await g.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1);
-check(!scrollX, "phone: no sideways scroll with the call up");
-check(!scrollY, "phone: no page scroll with the call up");
-const panel = await rect(g, ".media-panel");
-const leave = await rect(g, ".media-leave");
-check(leave && leave.right <= pw + 0.5 && leave.bottom <= ph + 0.5 && leave.x >= 0, `phone: Leave call is on screen (${JSON.stringify(leave)})`);
-check(panel && panel.h <= ph * 0.3, `phone: call panel takes at most 30% of the screen (${panel && Math.round(panel.h)}px of ${ph})`);
-const bid = await rect(g, ".bid-surface");
-const trick = await rect(g, ".trick-space");
-// What is painted, not what is laid out: a card clipped by its scrolling
-// space has a tall box but covers nothing.
-const covered = (sel) => g.evaluate((s) => {
-  const e = document.querySelector(s);
-  if (!e || e.getBoundingClientRect().width === 0) return false;
-  const r = e.getBoundingClientRect();
-  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-  return !!hit && !e.contains(hit) && !hit.contains(e);
-}, sel);
-if (bid) {
-  check(!(await covered(".opponents")), "phone: the bidding card does not cover the opponents");
-  check(!(await covered(".my-seat")), "phone: the bidding card does not cover your seat");
-  const fits = trick && bid.h <= trick.h + 0.5;
-  const form = await g.evaluate(() => !!document.querySelector(".bidding-panel form"));
-  // The card should fit outright. A player who must bid gets the whole
-  // form; one who is waiting gets a line, and both must fit the space.
-  check(fits, `phone: the bidding ${form ? "form" : "card"} fits its space without scrolling (card ${Math.round(bid.h)}px, space ${trick && Math.round(trick.h)}px)`);
-  if (form) {
-    const submit = await rect(g, ".bidding-panel button[type=submit]");
-    check(submit && submit.bottom <= ph + 0.5 && submit.y >= 0, "phone: Submit bid is on screen while bidding with the call up");
-  }
-} else console.log("  (no bidding card on screen; skipped bidding checks)");
-// A phone routes its own sound; a page cannot, so no picker is drawn there.
 check((await g.locator(".media-output:visible").count()) === 0, "phone: no speaker picker is offered");
-const hand = await rect(g, ".hand-cards");
-check(hand && hand.bottom <= ph + 0.5, "phone: the hand is fully on screen");
-const small = await g.evaluate(() => [...document.querySelectorAll(".media-panel button, .media-panel select")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.width < 44 || r.height < 44); }).map((e) => e.textContent.trim().slice(0, 20)));
+const small = await g.evaluate(() => [...document.querySelectorAll(".vc-sheet button, .vc-sheet select")].filter((e) => {
+  const r = e.getBoundingClientRect();
+  return r.width > 0 && (r.width < 44 || r.height < 44);
+}).map((e) => e.textContent.trim().slice(0, 20)));
 check(small.length === 0, `phone: every call control is a full touch target (${small.join(", ") || "all"})`);
-await g.screenshot({ path: `/tmp/claude-0/-home-user-Playing-Card-Game/e0791c02-7612-5d4b-911b-210004434f20/scratchpad/call-phone-${pw}x${ph}.png` }).catch(() => {});
-
-// ── Hiding the call must not silence it ──────────────────────────────────
-await g.getByRole("button", { name: "Hide the table call" }).click();
-await g.waitForTimeout(800);
+const back = () => g.getByRole("button", { name: "Back to table", exact: true }).click();
+await back();
+await g.waitForFunction(() => [...document.querySelectorAll(".vc-row video")].filter(v => v.srcObject && v.videoWidth).length === 2);
+check(await g.locator(".vc-row video.vc-self").count() === 1, "phone: self-view on the felt");
+check(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "phone: no sideways scroll");
+const panel = await rect(g, ".vc-row");
+const hand = await rect(g, ".ca-hand");
+check(panel && hand && hand.bottom <= ph + 0.5 && panel.bottom <= hand.y, "phone: the shelf leaves the hand visible");
+const self = g.getByRole("button", {name: /You video,/});
+await self.tap();
+await g.getByRole("button", {name: "Minimize", exact: true}).tap();
+check(await g.locator(".vc-row video").count() === 1, "phone: minimize only one person");
+await self.tap();
+await g.locator(".vc-self").waitFor();
+await self.tap();
+await g.getByRole("button", {name: "Maximize", exact: true}).tap();
+const large = await rect(g, ".vc-tile[data-size=Maximize]");
+check(large && hand && (large.bottom <= hand.y || large.right <= hand.x), "phone: full video avoids cards");
+await self.tap();
+await g.locator(".vc-trigger").click();
+await g.getByText("Hide table videos").click();
+await back();
+check(await g.locator(".vc-row").count() === 0, "phone: hiding videos frees the shelf");
 const hidden = await audio(g);
-check(hidden.some((a) => a.track && !a.paused), "phone: sound continues after Hide call");
-check(!(await g.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1)), "phone: no page scroll after Hide call");
-const felt = await rect(g, ".trick-space");
-check(felt && trick && felt.h > trick.h, "phone: hiding the call gives the table its height back");
-
-// ── Leaving really leaves ────────────────────────────────────────────────
-await g.getByRole("button", { name: "Show call" }).click().catch(() => g.getByRole("button", { name: "Join the table call" }).click());
-await g.waitForTimeout(500);
+check(hidden.some((a) => a.track && !a.paused), "phone: sound continues after hiding videos");
+await g.locator(".vc-trigger").click();
 await g.getByRole("button", { name: "Leave call" }).click();
 await g.waitForTimeout(2000);
 check((await audio(g)).length === 0, "phone: no audio element remains after leaving");

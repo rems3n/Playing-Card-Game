@@ -275,19 +275,6 @@
   border-radius: 8px;
   padding: 4px 8px;
 }
-.ss-call .media-panel:not(.open) {
-  display: none;
-}
-.ss-call .media-panel.open {
-  position: fixed;
-  z-index: 10;
-  inset: 70px 8px auto;
-  margin: auto;
-  width: min(94%, 460px);
-  max-height: calc(100dvh - 90px);
-  overflow: auto;
-  color: var(--ink);
-}
 .friend-game {
   display: flex;
   align-items: center;

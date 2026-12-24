@@ -116,7 +116,22 @@ export async function createLiveKitSession(): Promise<MediaSession> {
       audioBlocked,
     };
   }
+  // A reconnect can replace the underlying track without changing cameraOn.
+  const feeds = new Map<string, { element: HTMLVideoElement; track?: import("livekit-client").Track }>();
+  function syncVideo(identity: string) {
+    const feed = feeds.get(identity);
+    if (!feed) return;
+    const person = room?.localParticipant.identity === identity
+      ? room.localParticipant : room?.remoteParticipants.get(identity);
+    const publication = person?.getTrackPublication(Track.Source.Camera);
+    const track = publication?.isMuted ? undefined : publication?.track;
+    if (track === feed.track) return;
+    feed.track?.detach(feed.element);
+    feed.track = track;
+    track?.attach(feed.element);
+  }
   const publish = () => {
+    for (const id of feeds.keys()) syncVideo(id);
     const next = snapshot();
     // A notice is an event, not a state: delivered once, so dismissing it does
     // not bring it back on the next participant change.
@@ -187,6 +202,7 @@ export async function createLiveKitSession(): Promise<MediaSession> {
       speaking.clear();
       mutedForMe.clear();
       publish();
+      feeds.clear();
       await leaving?.disconnect().catch(() => {});
     },
     async setMicrophone(on: boolean) {
@@ -268,16 +284,13 @@ export async function createLiveKitSession(): Promise<MediaSession> {
       publish();
     },
     attachVideo(identity: string, element: HTMLVideoElement | null) {
-      if (!room) return;
-      const person =
-        room.localParticipant.identity === identity
-          ? room.localParticipant
-          : room.remoteParticipants.get(identity);
-      const publication = person?.getTrackPublication(Track.Source.Camera);
-      const track = publication?.track;
-      if (!track) return;
-      if (element) track.attach(element);
-      else track.detach();
+      const old = feeds.get(identity);
+      old?.track?.detach(old.element);
+      feeds.delete(identity);
+      if (element && room) {
+        feeds.set(identity, { element });
+        syncVideo(identity);
+      }
     },
     onChange(listener) {
       listeners.add(listener);

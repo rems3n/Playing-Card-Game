@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { videoRect } from "../components/game/VideoDock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -189,7 +191,7 @@ function Harness({
 async function joinCall(fake: ReturnType<typeof fakeSession>) {
   const user = userEvent.setup();
   render(<Harness create={async () => fake.session} />);
-  await user.click(screen.getByRole("button", { name: "Join the call" }));
+  await user.click(screen.getByRole("button", { name: "Join to listen" }));
   expect(transport.emit).toHaveBeenCalledWith("media:token", {
     gameId: "game-1",
   });
@@ -203,10 +205,73 @@ async function joinCall(fake: ReturnType<typeof fakeSession>) {
 describe("the table call", () => {
   beforeEach(() => transport.reset());
 
+  it("bounds each size above the hand after a drag or rotation", () => {
+    for (const area of [{width: 315, height: 298, row: 60}, {width: 700, height: 56, row: 56}]) {
+      for (const size of ["Small", "Regular", "Large", "Minimize", "Maximize"] as const) {
+        const r = videoRect(area, {left: 226, width: 98}, {size, position: {x: -2, y: 3}});
+        expect(r.left).toBe(0);
+        expect(r.top + r.height).toBe(area.height);
+        expect(r.width).toBeLessThanOrEqual(area.width);
+        expect(r.height).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+
+  it("keeps both feeds on the table, with independent view controls and no device changes", async () => {
+    const fake = fakeSession();
+    const create = async () => fake.session;
+    const user = userEvent.setup();
+    function Table() {
+      const [open, setOpen] = useState(true);
+      const media = useMedia({ gameId: "game-1", enabled: true, createSession: create });
+      return <div className="ca-table">
+        <MediaPanel media={media} currentPlayerSeat={0} open={open} onOpenChange={setOpen} />
+        <div data-video-slot="" /><div className="ca-body"><div className="ca-dock" /></div>
+      </div>;
+    }
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+      return new DOMRect(0, this.className === "ca-dock" ? 350 : 0, 350, this.className === "ca-body" ? 500 : 68);
+    });
+    try {
+      render(<Table />);
+      const press = async (name: string | RegExp) => user.click(await screen.findByRole("button", { name }));
+      await user.click(screen.getByRole("checkbox", {name: "Camera"}));
+      await press("Join with video");
+      await act(async () => transport.deliver("media:credentials", credentials));
+      await waitFor(() => expect(fake.calls.camera).toEqual([true]));
+      act(() => fake.publish({ participants: [person(0, {cameraOn: true}), person(1, {cameraOn: true})] }));
+      await press("Back to table");
+      expect(document.querySelectorAll(".vc-row video")).toHaveLength(2);
+      expect(document.querySelector("video.vc-self")).toBeTruthy();
+      await press(/You video, move/);
+      await press("Minimize");
+      expect(document.querySelectorAll(".vc-row video")).toHaveLength(1);
+      await press("You video, restore");
+      await press(/Player 1 video, move/);
+      await press("Maximize");
+      expect(document.querySelector<HTMLButtonElement>('[data-size="Maximize"]')?.style.height).toBe("345px");
+      await press(/Video and audio call/);
+      await press("Hide table videos");
+      await press("Back to table");
+      expect(document.querySelector(".vc-row")).toBeNull();
+      await press(/Video and audio call/);
+      await press("Reset video layout");
+      await press("Back to table");
+      expect(document.querySelectorAll('[data-size="Regular"] video')).toHaveLength(2);
+      act(() => fake.publish({ participants: [person(0)] }));
+      expect(document.querySelector(".vc-row")).toBeNull();
+      expect(fake.calls.camera).toEqual([true]);
+      expect(fake.calls.microphone).toEqual([]);
+      expect(fake.calls.disconnect).toBe(0);
+    } finally {
+      bounds.mockRestore();
+    }
+  });
+
   it("keeps the call running when the browser refuses to switch the speaker", async () => {
     const fake = fakeSession().withFailingOutput();
     const user = await joinCall(fake);
-    await user.click(screen.getByRole("button", { name: "Camera on" }));
+    await user.click(screen.getByRole("button", { name: "Start video" }));
     await waitFor(() => expect(fake.calls.camera).toEqual([true]));
 
     await user.selectOptions(screen.getByLabelText("Sound out"), "bt");
@@ -221,7 +286,7 @@ describe("the table call", () => {
     // publishing, and the player is not told they have left.
     expect(screen.getByRole("status").textContent).toContain("in the call");
     expect(screen.queryByText(/not connected/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Join the call" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Join to listen" })).toBeNull();
     expect(fake.calls.disconnect).toBe(0);
     expect(fake.connected).toBe(true);
     expect(fake.calls.camera).toEqual([true]);
@@ -247,7 +312,7 @@ describe("the table call", () => {
   it("really leaves the room whenever it says the call is not connected", async () => {
     const fake = fakeSession();
     const user = await joinCall(fake);
-    await user.click(screen.getByRole("button", { name: "Camera on" }));
+    await user.click(screen.getByRole("button", { name: "Start video" }));
     await waitFor(() => expect(fake.calls.camera).toEqual([true]));
 
     await act(async () => {
@@ -265,7 +330,7 @@ describe("the table call", () => {
 
     // And rejoining has to work, rather than silently doing nothing.
     transport.emit.mockClear();
-    await user.click(screen.getByRole("button", { name: "Join the call" }));
+    await user.click(screen.getByRole("button", { name: "Join to listen" }));
     expect(transport.emit).toHaveBeenCalledWith("media:token", {
       gameId: "game-1",
     });
@@ -289,7 +354,7 @@ describe("the table call", () => {
     await user.click(screen.getByRole("button", { name: "Leave call" }));
     expect((screen.getByRole("checkbox", { name: "Camera" }) as HTMLInputElement).checked).toBe(false);
     await user.click(screen.getByRole("checkbox", { name: "Microphone" }));
-    await user.click(screen.getByRole("button", { name: "Join the call" }));
+    await user.click(screen.getByRole("button", { name: "Join with audio" }));
     await act(async () => transport.deliver("media:credentials", credentials));
     await waitFor(() => expect(fake.calls.microphone).toEqual([true]));
     expect(fake.calls.camera).toEqual([true]);
@@ -306,7 +371,7 @@ describe("the table call", () => {
         .ariaPressed,
     ).toBe("false");
     expect(
-      (screen.getByRole("button", { name: "Camera on" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: "Start video" }) as HTMLButtonElement)
         .ariaPressed,
     ).toBe("false");
   });
@@ -318,9 +383,9 @@ describe("the table call", () => {
     await waitFor(() => expect(fake.calls.microphone).toEqual([true]));
     await user.click(await screen.findByRole("button", { name: "Mute" }));
     await waitFor(() => expect(fake.calls.microphone).toEqual([true, false]));
-    await user.click(screen.getByRole("button", { name: "Camera on" }));
+    await user.click(screen.getByRole("button", { name: "Start video" }));
     await waitFor(() => expect(fake.calls.camera).toEqual([true]));
-    await user.click(await screen.findByRole("button", { name: "Camera off" }));
+    await user.click(await screen.findByRole("button", { name: "Stop video" }));
     await waitFor(() => expect(fake.calls.camera).toEqual([true, false]));
   });
 
@@ -349,7 +414,7 @@ describe("the table call", () => {
     const fake = fakeSession();
     const user = userEvent.setup();
     render(<Harness create={async () => fake.session} currentPlayerSeat={1} />);
-    await user.click(screen.getByRole("button", { name: "Join the call" }));
+    await user.click(screen.getByRole("button", { name: "Join to listen" }));
     await act(async () => {
       transport.deliver("media:credentials", credentials);
     });
@@ -374,7 +439,7 @@ describe("the table call", () => {
     await waitFor(() => expect(fake.calls.disconnect).toBe(1));
     expect(transport.emit).not.toHaveBeenCalled();
     expect(
-      await screen.findByRole("button", { name: "Join the call" }),
+      await screen.findByRole("button", { name: "Join to listen" }),
     ).toBeTruthy();
     expect(screen.getByText("You are not in the call")).toBeTruthy();
   });
@@ -382,7 +447,7 @@ describe("the table call", () => {
   it("reports a refusal from the server and offers to try again", async () => {
     const user = userEvent.setup();
     render(<Harness create={async () => fakeSession().session} />);
-    await user.click(screen.getByRole("button", { name: "Join the call" }));
+    await user.click(screen.getByRole("button", { name: "Join to listen" }));
     await act(async () => {
       transport.deliver("media:error", {
         code: "MEDIA_NOT_SEATED",
@@ -392,7 +457,7 @@ describe("the table call", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("You are not at this table");
     expect(alert.textContent).toContain("You can keep playing");
-    expect(screen.getByRole("button", { name: "Join the call" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Join to listen" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -406,13 +471,13 @@ describe("the table call", () => {
         }}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "Join the call" }));
+    await user.click(screen.getByRole("button", { name: "Join to listen" }));
     await act(async () => {
       transport.deliver("media:credentials", credentials);
     });
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("network down");
-    expect(screen.getByRole("button", { name: "Join the call" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Join to listen" })).toBeTruthy();
   });
 
   it("shows a dropped call as an error and keeps the join control", async () => {

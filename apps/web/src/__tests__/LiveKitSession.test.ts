@@ -143,6 +143,24 @@ describe("hearing the call", () => {
     expect(document.querySelectorAll("audio")).toHaveLength(0);
   });
 
+  it("replaces a camera track in the same tile and detaches only its own element", async () => {
+    const { session } = await connected();
+    const first = { attach: vi.fn(), detach: vi.fn() };
+    const second = { attach: vi.fn(), detach: vi.fn() };
+    const publication = { track: first, isMuted: false };
+    const participants = (room.last as unknown as { remoteParticipants: Map<string, unknown> }).remoteParticipants;
+    participants.set("seat-1", { identity: "seat-1", getTrackPublication: () => publication });
+    const video = document.createElement("video");
+    session.attachVideo("seat-1", video);
+    expect(first.attach).toHaveBeenCalledWith(video);
+    publication.track = second;
+    room.last!.emit("ActiveSpeakersChanged", []);
+    expect(first.detach).toHaveBeenCalledWith(video);
+    expect(second.attach).toHaveBeenCalledWith(video);
+    session.attachVideo("seat-1", null);
+    expect(second.detach).toHaveBeenCalledWith(video);
+  });
+
   it("shows a camera only once its track has arrived", async () => {
     const { last } = await connected();
     // Published, not yet subscribed: what a phone sees for a moment after

@@ -231,9 +231,9 @@ function FamilyTable() {
   ) : null;
   if (state.gameType === GameType.SevenSix)
     return <SevenSixTable key={state.gameId} state={state} saved={saveStatus}
-      call={call} callOpen={callOpen} toggleCall={() => setCallOpen(!callOpen)} />;
+      call={call} toggleCall={() => setCallOpen(true)} />;
   if (state.gameType === GameType.FortyFives && state.config.targetScore === 120)
-    return <AuctionTable key={state.gameId} state={state} saved={saveStatus} call={call} />;
+    return <AuctionTable key={state.gameId} state={state} saved={saveStatus} call={call} toggleCall={() => setCallOpen(true)} />;
   const reviewing = state.phase === GamePhase.TrickResolution;
   const roundOver = state.phase === GamePhase.RoundScoring;
   const teamCount = auctionTeamCount(state.players.length, state.config.teamCount);
@@ -376,19 +376,7 @@ familyGame && !done && (
           <button className="button secondary desktop-table-action" onClick={() => setLeave(true)}>
             Leave table
           </button>
-          {/* On a phone the call panel is not drawn until it is opened, so
-              without this the only way to start a call is to find it inside
-              the Table menu. Desktop already shows the panel's own toggle. */}
-          {mediaConfig?.enabled && (
-            <button
-              className="button secondary mobile-table-action"
-              aria-expanded={callOpen}
-              aria-label={callOpen ? "Hide the table call" : "Join the table call"}
-              onClick={() => setCallOpen((was) => !was)}
-            >
-              {callOpen ? "Hide call" : media.status === "connected" ? "Show call" : "Call"}
-            </button>
-          )}
+          {call}
           <button className="button secondary mobile-table-action" onClick={() => setMenuOpen(true)} aria-label="Table menu: scores and settings">Table</button>
         </div>
       </div>
@@ -511,6 +499,7 @@ familyGame && !done && (
               }}>{pending ? "Dealing…" : "Deal next hand"}</button>
             </section>
           )}
+          <div data-video-slot="" />
           <div className="felt-table">
             <div className="opponents">
               {state.players
@@ -725,12 +714,6 @@ familyGame && !done && (
           )}
         {autoDealControl}
         <aside className="table-aside">
-          <MediaPanel
-            media={media}
-            currentPlayerSeat={state.currentPlayerSeat}
-            open={callOpen}
-            onOpenChange={setCallOpen}
-          />
           {scorePanel}
           <details className="panel chat-details">
             <summary>Table chat</summary>
@@ -749,7 +732,7 @@ familyGame && !done && (
           <div className="table-menu-actions">
             {mediaConfig?.enabled && (
               <button className="button secondary" onClick={() => { setMenuOpen(false); setCallOpen(true); }}>
-                {media.status === "connected" ? "Show call" : "Call"}
+                Video &amp; audio call
               </button>
             )}
             <button className="button secondary" onClick={() => { setMenuOpen(false); setRules(true); }}>Rules</button>
