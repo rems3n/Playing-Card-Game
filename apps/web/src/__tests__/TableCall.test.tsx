@@ -235,7 +235,7 @@ describe("the table call", () => {
     function Table() {
       const [open, setOpen] = useState(true);
       const media = useMedia({ gameId: "game-1", enabled: true, createSession: create });
-      return <div className="ca-table">
+      return <div className="ca-table" data-phase="bidding">
         <MediaPanel media={media} currentPlayerSeat={0} open={open} onOpenChange={setOpen} />
         <div data-video-slot="" /><div className="ca-body"><div className="ca-dock" /></div>
       </div>;
@@ -258,6 +258,9 @@ describe("the table call", () => {
       await press("Minimize");
       expect(document.querySelectorAll(".vc-row video")).toHaveLength(1);
       await press("You video, restore");
+      await press(/Player 1 video, move/);
+      await press("Large");
+      expect(document.querySelector<HTMLButtonElement>('[data-size="Large"]')?.style.height).toBe("150px");
       await press(/Player 1 video, move/);
       await press("Maximize");
       expect(document.querySelector<HTMLButtonElement>('[data-size="Maximize"]')?.style.height).toBe("345px");

@@ -160,17 +160,14 @@ export function VideoDock({ media, layout, change }: {
       const r = shelf.getBoundingClientRect();
       const box = body?.getBoundingClientRect();
       const cards = hand?.getBoundingClientRect();
-      const phase = shelf.closest<HTMLElement>("[data-phase]")?.dataset.phase;
-      const playing = !phase || phase === "playing" || phase === "trick_resolution";
-      // The hand is beside the felt on short landscape displays. Keep
-      // free dragging in the shelf there and enlarge into the left column.
+      // Manual resizing uses the felt during every phase, including bidding.
+      // In landscape the hand limits horizontal travel instead of height.
       const sideBySide = !!cards && !!box && cards.left > r.left + r.width / 3;
       const bottom = sideBySide ? box.bottom : Math.min(cards?.top ?? Infinity, box?.bottom ?? r.bottom);
       const focusHeight = Math.max(r.height, Math.min(bottom, window.innerHeight) - r.top - 5);
       setArea({
-        width: r.width, row: r.height,
-        height: playing && !sideBySide ? focusHeight : r.height,
-        focusHeight, focusWidth: sideBySide ? cards.left - r.left - 6 : r.width,
+        width: sideBySide ? Math.min(r.width, cards.left - r.left - 6) : r.width,
+        row: r.height, height: focusHeight,
       });
     };
     measure();
