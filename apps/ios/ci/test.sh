@@ -8,6 +8,7 @@ if [ "$1" = build ]; then
   xcodebuild "${args[@]}" build-for-testing
   plist=build/Derived/Build/Products/Debug-iphonesimulator/CardArena.app/Info.plist
   [[ "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" == "Com.cardarena1212.app" ]]
+  python3 -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1], "rb"))["UIDeviceFamily"] == [1], "Expected an iPhone-only app"' "$plist"
   [[ "$(plutil -extract CFBundleDisplayName raw -o - "$plist")" == "Gusty’s Cards" ]]
 else
   xcodebuild "${args[@]:1}" -resultBundlePath build/Simulator.xcresult test-without-building
