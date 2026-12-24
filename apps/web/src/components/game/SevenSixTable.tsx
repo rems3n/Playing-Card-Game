@@ -10,7 +10,7 @@ import { ReadingSize } from "../ReadingSize";
 import { RulesModal } from "../RulesModal";
 import { TableChat } from "./TableChat";
 import { BiddingPanel } from "./BiddingPanel";
-import { Face, rank, suitName, Pip, id, cardName } from "./TableCards";
+import { Face, suitName, id, cardName } from "./TableCards";
 import { useTable } from "./useTable";
 
 // Clockwise from the viewer. Keep seats in place even before cards arrive.
@@ -224,18 +224,13 @@ export function SevenSixTable({
                   size}
             </span>
             {trump && (
-              <section aria-label="Trump for this hand">
-                <strong
-                  role="img"
-                  aria-label={
-                    s.trumpCard
-                      ? "Trump card: " + cardName(s.trumpCard)
-                      : "Trump " + suitName[trump]
-                  }
-                >
-                  Trump {s.trumpCard && rank(s.trumpCard)}
-                  <Pip suit={trump} />
-                </strong>
+              <section className="ss-trump" aria-label="Trump for this hand">
+                {s.trumpCard && (
+                  <span role="img" aria-label={"Trump card: " + cardName(s.trumpCard)}>
+                    <Face card={s.trumpCard} />
+                  </span>
+                )}
+                <span><small>Trump</small>{suitName[trump]}</span>
               </section>
             )}
           </div>

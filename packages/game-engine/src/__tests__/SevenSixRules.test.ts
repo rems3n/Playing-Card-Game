@@ -185,6 +185,55 @@ describe("Seven-Six trump reservation", () => {
   });
 });
 
+describe("Seven-Six opening leads", () => {
+  it.each(SEATS)("allows any opening lead in all 13 hands at %s seats", (n) => {
+    const engine = table(n, 42);
+    let mixed = 0;
+    for (let hand = 0; hand < 13; hand++) {
+      if (hand) dealNext(engine);
+      bidAll(engine);
+      const state = engine.getState();
+      const leader = state.currentPlayerSeat;
+      const cards = state.players[leader].hand;
+      expect(engine.getLegalMoves(leader)).toEqual(cards);
+      const trump = cards.find((c) => c.suit === state.trumpSuit);
+      if (trump && cards.some((c) => c.suit !== trump.suit)) {
+        mixed++;
+        engine.playCard(leader, trump);
+        const next = state.currentPlayerSeat;
+        const matches = state.players[next].hand.filter((c) => c.suit === trump.suit);
+        if (matches.length) expect(engine.getLegalMoves(next)).toEqual(matches);
+        for (let i = 1; i < n; i++) {
+          const seat = state.currentPlayerSeat;
+          engine.playCard(seat, engine.getLegalMoves(seat)[0]);
+        }
+        expect(state.heartsBroken).toBe(true);
+      }
+      playHand(engine);
+    }
+    expect(mixed).toBeGreaterThan(0);
+  });
+
+  it("keeps follow-suit and later unbroken lead restrictions", () => {
+    const engine = table(2);
+    bidAll(engine);
+    const state = engine.getState();
+    const lead = state.currentPlayerSeat, other = 1 - lead;
+    const trump = { suit: Suit.Hearts, rank: 11 };
+    const ace = { suit: Suit.Clubs, rank: 14 };
+    const low = { suit: Suit.Clubs, rank: 3 };
+    state.trumpSuit = Suit.Hearts;
+    state.players[lead].hand = [ace, trump, low];
+    state.players[other].hand = [{ suit: Suit.Hearts, rank: 8 }, { suit: Suit.Clubs, rank: 5 }];
+    engine.playCard(lead, ace);
+    expect(engine.getLegalMoves(other)).toEqual([{ suit: Suit.Clubs, rank: 5 }]);
+    engine.playCard(other, engine.getLegalMoves(other)[0]);
+    expect(engine.getLegalMoves(lead)).toEqual([low]);
+    state.players[lead].hand = [trump];
+    expect(engine.getLegalMoves(lead)).toEqual([trump]);
+  });
+});
+
 describe("Seven-Six trick resolution", () => {
   const card = (rank: number, suit: Suit): Card => ({ rank, suit });
   function trickWinner(

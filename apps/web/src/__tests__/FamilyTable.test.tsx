@@ -305,6 +305,8 @@ describe("trump and next-hand controls", () => {
     useGameStore.getState().setGameState(state);
     render(<GameBoard />);
     const trump = screen.getByRole("region", { name: "Trump for this hand" });
+    expect(trump.querySelector(".ca-face")?.textContent).toContain("Q");
+    expect(trump.textContent).toContain("Spades");
     expect(
       within(trump).getByRole("img", { name: "Trump card: Queen of Spades" }),
     ).toBeTruthy();

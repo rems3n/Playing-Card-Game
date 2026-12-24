@@ -23,6 +23,8 @@ export function useMediaConfig(fetcher: typeof fetch | null = null) {
   return useServerConfig<MediaConfig>("/media/config", MEDIA_OFF, fetcher);
 }
 
+type JoinOptions = { camera: boolean; microphone: boolean };
+
 export interface MediaController {
   status: MediaStatus;
   participants: MediaParticipant[];
@@ -40,7 +42,7 @@ export interface MediaController {
   audioBlocked: boolean;
   /** Lift that block. Call it from the tap itself. */
   startAudio(): void;
-  join(): void;
+  join(options?: JoinOptions): void;
   leave(): void;
   toggleMicrophone(): void;
   toggleCamera(): void;
@@ -75,8 +77,10 @@ export function useMedia({
     audioBlocked: false,
   });
   const [error, setError] = useState<string | null>(null);
-  const [microphoneOn, setMicrophoneOn] = useState(false);
-  const [cameraOn, setCameraOn] = useState(false);
+  const local = snapshot.participants.find((p) => p.isLocal);
+  const microphoneOn = local?.microphoneOn ?? false;
+  const cameraOn = local?.cameraOn ?? false;
+  const pending = useRef<JoinOptions | undefined>(undefined);
   const [audioOutputs, setAudioOutputs] = useState<MediaDevice[]>([]);
   const [audioOutput, setAudioOutput] = useState("");
   const session = useRef<MediaSession | null>(null);
@@ -88,8 +92,7 @@ export function useMedia({
     unsubscribe.current = null;
     const open = session.current;
     session.current = null;
-    setMicrophoneOn(false);
-    setCameraOn(false);
+    pending.current = undefined;
     setAudioOutputs([]);
     setAudioOutput("");
     setSnapshot({
@@ -134,6 +137,15 @@ export function useMedia({
         session.current = next;
         unsubscribe.current = next.onChange(setSnapshot);
         await next.connect(credentials);
+        if (!wanted.current || session.current !== next) return;
+        // Apply the explicit choices once. A late response must never turn on
+        // devices after leaving or rejoining a different call.
+        const options = pending.current;
+        pending.current = undefined;
+        if (options?.camera) await next.setCamera(true);
+        if (!wanted.current || session.current !== next) return;
+        if (options?.microphone) await next.setMicrophone(true);
+        if (!wanted.current || session.current !== next) return;
         // Output choice is a nicety: a browser that refuses simply has none.
         const outputs = await next.listAudioOutputs().catch(() => []);
         if (wanted.current) setAudioOutputs(outputs);
@@ -181,12 +193,13 @@ export function useMedia({
     else if (snapshot.connected) setStatus("connected");
   }, [snapshot, teardown]);
 
-  const join = useCallback(() => {
+  const join = useCallback((options?: JoinOptions) => {
     if (!enabled || !gameId) return;
     // Rejoining after a failure has to work, so the guard is the live call
     // rather than a flag that a failure could leave stuck set.
     if (status === "connecting" || status === "connected" || status === "reconnecting")
       return;
+    pending.current = options;
     wanted.current = true;
     setError(null);
     setStatus("connecting");
@@ -202,13 +215,11 @@ export function useMedia({
 
   const toggleMicrophone = useCallback(() => {
     const next = !microphoneOn;
-    setMicrophoneOn(next);
     void session.current?.setMicrophone(next).catch(() => {});
   }, [microphoneOn]);
 
   const toggleCamera = useCallback(() => {
     const next = !cameraOn;
-    setCameraOn(next);
     void session.current?.setCamera(next).catch(() => {});
   }, [cameraOn]);
 

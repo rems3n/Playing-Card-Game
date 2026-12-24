@@ -276,6 +276,25 @@ describe("the table call", () => {
     expect(screen.getByRole("status").textContent).toContain("in the call");
   });
 
+  it("publishes only the selected devices after joining and resets on leave", async () => {
+    const fake = fakeSession();
+    const user = userEvent.setup();
+    render(<Harness create={async () => fake.session} />);
+    await user.click(screen.getByRole("checkbox", { name: "Camera" }));
+    await user.click(screen.getByRole("button", { name: "Join with video" }));
+    expect(fake.calls.camera).toEqual([]);
+    await act(async () => transport.deliver("media:credentials", credentials));
+    await waitFor(() => expect(fake.calls.camera).toEqual([true]));
+    expect(fake.calls.microphone).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Leave call" }));
+    expect((screen.getByRole("checkbox", { name: "Camera" }) as HTMLInputElement).checked).toBe(false);
+    await user.click(screen.getByRole("checkbox", { name: "Microphone" }));
+    await user.click(screen.getByRole("button", { name: "Join the call" }));
+    await act(async () => transport.deliver("media:credentials", credentials));
+    await waitFor(() => expect(fake.calls.microphone).toEqual([true]));
+    expect(fake.calls.camera).toEqual([true]);
+  });
+
   it("asks the server for credentials and starts with the microphone and camera off", async () => {
     const fake = fakeSession();
     await joinCall(fake);

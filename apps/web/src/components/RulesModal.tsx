@@ -275,7 +275,7 @@ const SEVEN_SIX_RULES = {
       heading: "Each trick",
       items: [
         "The player to the dealer’s left leads first. Everyone plays one card clockwise. Follow the first suit if you can. Otherwise play any card.",
-        "Only lead trump after someone has played it, or when all your cards are trump.",
+        "You can lead trump on the first trick of each hand. After that, lead trump if it has been played or you hold only trump.",
         "Highest trump wins. If nobody played trump, the highest card of the first suit wins. The winner leads next.",
       ],
     },

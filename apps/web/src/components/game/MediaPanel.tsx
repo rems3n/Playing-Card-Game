@@ -94,6 +94,8 @@ export function MediaPanel({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const [video, setVideo] = useState(false);
+  const [audio, setAudio] = useState(false);
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedPerson = media.participants.find((p) => p.identity === pinned);
   const inCall =
@@ -242,17 +244,26 @@ export function MediaPanel({
             </>
           ) : (
             <div className="media-controls">
+              <label className="media-choice">
+                <input type="checkbox" checked={video} onChange={e => setVideo(e.target.checked)} />
+                Camera
+              </label>
+              <label className="media-choice">
+                <input type="checkbox" checked={audio} onChange={e => setAudio(e.target.checked)} />
+                Microphone
+              </label>
               <button
                 type="button"
                 className="button primary"
                 disabled={media.status === "unavailable"}
-                onClick={media.join}
+                onClick={() => {
+                  media.join({ camera: video, microphone: audio });
+                  setVideo(false);
+                  setAudio(false);
+                }}
               >
-                Join the call
+                {video ? "Join with video" : "Join the call"}
               </button>
-              <p className="media-note">
-                Your microphone and camera start off.
-              </p>
             </div>
           )}
         </div>

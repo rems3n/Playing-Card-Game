@@ -279,7 +279,8 @@ export class SevenSixEngine extends GameEngine {
     const trumpSuit = this.state.trumpSuit!;
 
     if (isLeading) {
-      // Cannot lead trump until broken, unless hand is all trump
+      // Any card can open a hand. Later leads still require broken trump or all trump.
+      if (this.state.trickNumber === 0) return true;
       if (card.suit === trumpSuit && !this.trumpBroken) {
         return hand.every((c) => c.suit === trumpSuit);
       }

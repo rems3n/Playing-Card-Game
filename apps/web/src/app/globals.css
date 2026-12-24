@@ -2145,6 +2145,18 @@ input::placeholder {
   gap: 8px;
   align-items: center;
 }
+.media-choice {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  cursor: pointer;
+}
+.media-choice input {
+  width: 21px;
+  height: 21px;
+  accent-color: #156044;
+}
 .media-controls .button {
   min-height: 44px;
   touch-action: manipulation;
