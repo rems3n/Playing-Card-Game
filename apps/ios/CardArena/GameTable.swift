@@ -143,7 +143,7 @@ struct GameTable: View {
           VStack(spacing: 1) {
             Image(systemName: call.active ? (call.camera ? "video.fill" : "phone.fill") : "video")
               .font(.body)
-            Text(call.active ? "Live" : "Video").font(.caption2.bold()).lineLimit(1)
+            Text(call.active ? (call.camera ? "Live" : "Audio") : "Video").font(.caption2.bold()).lineLimit(1)
           }.frame(minWidth: 48, minHeight: 44)
             .foregroundStyle(call.active ? Color.pine : Color.white)
             .background(call.active ? Color.honey : Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))

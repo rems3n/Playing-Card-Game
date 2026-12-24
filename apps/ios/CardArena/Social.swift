@@ -124,7 +124,7 @@ struct CallSheet: View {
             }.buttonStyle(.bordered).controlSize(.large).disabled(call.joining || call.changing)
             VStack(alignment: .leading, spacing: 8) {
               Text("Videos on the table").font(.headline)
-              Text("Drag a video to move it. Tap to change its size. Hiding videos keeps the call and camera settings unchanged.")
+              Text("Drag a video to move it. Drag its lower-right corner to resize, or tap for sizes. Hiding videos keeps your camera and microphone settings unchanged.")
                 .font(.subheadline).foregroundStyle(.secondary)
               Toggle("Show videos", isOn: Binding(get: { !call.hideVideos }, set: { call.hideVideos = !$0 }))
               Button("Reset video positions and sizes") {
