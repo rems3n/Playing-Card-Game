@@ -3,7 +3,6 @@ on:
   push:
     branches: [feature/cardarena-ios, main]
     paths: ['apps/ios/**', '.github/workflows/ios.yml']
-    tags: ['ios-beta-*']
 permissions:
   contents: read
 concurrency:
@@ -27,13 +26,17 @@ jobs:
           HAS_ISSUER: ${{ secrets.ASC_ISSUER_ID != '' }}
           HAS_KEY: ${{ secrets.ASC_PRIVATE_KEY != '' }}
           HAS_TEAM: ${{ secrets.APPLE_TEAM_ID != '' || vars.APPLE_TEAM_ID != '' }}
-          HAS_OVERRIDE: ${{ vars.BUNDLE_ID != '' && vars.BUNDLE_ID != 'Com.cardarena1212.app' }}
+          HAS_P12: ${{ secrets.IOS_CERTIFICATE_P12 != '' }}
+          HAS_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD != '' }}
+          HAS_PROFILE: ${{ secrets.IOS_PROFILE != '' }}
         run: |
           [[ "$HAS_KEY_ID" == true ]] || echo "::warning::Missing ASC_KEY_ID"
           [[ "$HAS_ISSUER" == true ]] || echo "::warning::Missing ASC_ISSUER_ID"
           [[ "$HAS_KEY" == true ]] || echo "::warning::Missing ASC_PRIVATE_KEY"
           [[ "$HAS_TEAM" == true ]] || echo "::warning::Missing APPLE_TEAM_ID"
-          [[ "$HAS_OVERRIDE" == false ]] || echo "::warning::Check BUNDLE_ID override against the Apple app"
+          [[ "$HAS_P12" == true ]] || echo "::warning::Missing IOS_CERTIFICATE_P12"
+          [[ "$HAS_PASSWORD" == true ]] || echo "::warning::Missing IOS_CERTIFICATE_PASSWORD"
+          [[ "$HAS_PROFILE" == true ]] || echo "::warning::Missing IOS_PROFILE"
   validate:
     runs-on: macos-26
     timeout-minutes: 35
@@ -51,7 +54,7 @@ jobs:
           path: apps/ios/build/*.xcresult
           retention-days: 5
   beta:
-    if: startsWith(github.ref, 'refs/tags/ios-beta-') || ((github.ref == 'refs/heads/feature/cardarena-ios' || github.ref == 'refs/heads/main') && startsWith(github.event.head_commit.message, '[ios-beta] '))
+    if: github.ref == 'refs/heads/feature/cardarena-ios' && startsWith(github.event.head_commit.message, '[ios-beta] ')
     needs: validate
     environment: ios-beta
     runs-on: macos-26
@@ -66,4 +69,6 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
-          BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}

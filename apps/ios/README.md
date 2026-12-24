@@ -31,8 +31,7 @@ swiftc Core/*.swift ci/AccountCheck.swift -o /tmp/arena-check
 
 The registered iPhone app is **Gusty’s Cards**, bundle ID `Com.cardarena1212.app`. Use the existing App Store Connect record. Keep CardArena as the internal Xcode scheme and the URL scheme for previously shared links.
 
-1. In [Users and Access → Integrations](https://appstoreconnect.apple.com/access/integrations/api) request API access if needed. Generate a dedicated **Team** key for this workflow. Use the least access sufficient for provisioning, signing and uploading. Start with App Manager. Check permission for cloud-managed distribution certificates if Apple rejects signing. A team key can affect other apps on the team. Download the private key once and store it securely.
-2. Open the [environment](https://github.com/rems3n/Playing-Card-Game/settings/environments) called `ios-beta` or create it if absent. Restrict deployment to trusted branches (initially `feature/cardarena-ios`) or protected release tags. Add the following entries directly in GitHub. Never put the private key in source, a chat, a screenshot or an issue.
+The dedicated App Manager team key authenticates uploads. A separate iOS Distribution identity signs the app with its App Store profile. Team keys can affect other apps, and the certificate can sign other apps with matching profiles. Keep these credentials in the [ios-beta environment](https://github.com/rems3n/Playing-Card-Game/settings/environments/31540746314/edit), restricted to feature/cardarena-ios. Only trusted maintainers should be able to write to that branch. Never commit credentials or print their values.
 
 | Type | Name | Value |
 | --- | --- | --- |
@@ -40,16 +39,18 @@ The registered iPhone app is **Gusty’s Cards**, bundle ID `Com.cardarena1212.a
 | Environment secret | ASC_ISSUER_ID | Issuer ID shown above the team key list |
 | Environment secret | ASC_PRIVATE_KEY | Entire contents of the downloaded .p8 including both delimiter lines, preserving newlines |
 | Environment secret | APPLE_TEAM_ID | Team ID from [Membership](https://developer.apple.com/account/). An existing variable of this name also works. |
-| Environment variable | BUNDLE_ID | Only needed if different from Com.cardarena1212.app |
+| Environment secret | IOS_CERTIFICATE_P12 | Base64 of the password-protected distribution certificate and private key (.p12) |
+| Environment secret | IOS_CERTIFICATE_PASSWORD | Password for the .p12 |
+| Environment secret | IOS_PROFILE | Base64 of the matching App Store .mobileprovision |
 
-If environments are unavailable on your GitHub plan, use the same names in [Actions secrets](https://github.com/rems3n/Playing-Card-Game/settings/secrets/actions) and [Actions variables](https://github.com/rems3n/Playing-Card-Game/settings/variables/actions) only if all workflows and writers are trusted. Repository secrets have a wider scope.
+Renew the signing identity and matching profile before December 23, 2027. Replace the last three secrets together and verify a new upload before retiring the old identity.
 
 To check which settings are present, start the final commit message of an iOS change with `[ios-setup] ` on the iOS branch. This diagnostic reports only missing names. It does not sign a build or contact Apple.
 
 ## Ship a beta
 
-After Apple setup, update a file under apps/ios with the release notes and start the push's final commit message with `[ios-beta] ` on an allowed branch. Alternatively push a trusted `ios-beta-*` tag at a tested commit if the environment allows it. Ordinary development commits never upload. Watch [Actions](https://github.com/rems3n/Playing-Card-Game/actions). Validation must pass before the release job can request Apple credentials. That job archives the app, asks Xcode for automatic signing, and uploads to App Store Connect. The temporary key is removed on exit. Apple processing and compliance prompts happen after upload.
+Start the last commit message of a push touching apps/ios or the iOS workflow on feature/cardarena-ios with `[ios-beta] `. Other pushes never upload. Watch [Actions](https://github.com/rems3n/Playing-Card-Game/actions). After validation passes, the release job checks the profile against the bundle, team, certificate and expiry, signs the archive and uploads to App Store Connect. On exit it removes the temporary keychain, API key and profile. Apple processes uploads before testing and can request compliance information.
 
-Create an internal TestFlight group with automatic distribution enabled and add yourself. Install TestFlight on your phone and enable automatic updates for Gusty’s Cards. Use an external group for friends and family who do not have an App Store Connect role. Complete any required beta review and export compliance steps. Never give testers developer access just to play.
+Owner Beta is set up for automatic internal distribution. Install TestFlight on your phone and enable automatic updates for Gusty’s Cards. Use an external group for friends and family who do not have an App Store Connect role. Complete any required beta review and export compliance steps. Never give testers developer access just to play.
 
 Before inviting others, verify a mixed web and iPhone game, returning from the background, voice notes in both directions, call permissions, the smallest supported display, large text and VoiceOver on a physical iPhone. Before any public App Store submission, address account deletion, chat reporting and blocking, privacy disclosures and distribution requirements. This workflow does not submit to the public App Store.
