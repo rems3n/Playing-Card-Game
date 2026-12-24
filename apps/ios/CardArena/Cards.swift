@@ -72,6 +72,28 @@ struct TurnedTrump: View {
   }
 }
 
+// The bidder calls a suit. No ranked card leaves the deck in 45s.
+struct CalledTrump: View {
+  let suit: Suit
+  let width: CGFloat
+  var body: some View {
+    HStack(spacing: 12) {
+      Text(suit.symbol)
+        .font(.system(size: width * 0.86, weight: .medium, design: .serif))
+        .foregroundStyle(suit.red ? Color.ruby : Color.pine)
+        .frame(width: width, height: width * 1.4)
+        .background(Color.cream, in: RoundedRectangle(cornerRadius: width * 0.105))
+        .overlay { RoundedRectangle(cornerRadius: width * 0.105).strokeBorder(Color.honey, lineWidth: 2) }
+        .shadow(color: .black.opacity(0.22), radius: 4, y: 3)
+      VStack(alignment: .leading, spacing: 1) {
+        Text("Trump").font(.subheadline.bold()).foregroundStyle(Color.honey)
+        Text(suit.name).font(width > 52 ? .title2.bold() : .headline).foregroundStyle(.white)
+      }.lineLimit(1).minimumScaleFactor(0.75)
+    }.accessibilityElement(children: .ignore)
+      .accessibilityLabel("Trump, " + suit.name).accessibilityIdentifier("calledTrump")
+  }
+}
+
 struct BidSurface: View {
   @EnvironmentObject var arena: Arena
   let game: Match
@@ -109,7 +131,7 @@ struct BidSurface: View {
         ForEach(0..<game.players.count, id: \.self) { offset in
           let i = ((game.dealerSeat ?? -1) + 1 + offset) % game.players.count
           HStack {
-            Text(game.name(i)).lineLimit(1)
+            Text(game.tableName(i)).lineLimit(1)
             Spacer(minLength: 2)
             Text(game.bid(i)).bold()
           }.font(.subheadline).foregroundStyle(i == game.currentPlayerSeat ? Color.honey : .white)
@@ -182,6 +204,7 @@ struct BidSurface: View {
 struct DrawSurface: View {
   @EnvironmentObject var arena: Arena
   let game: Match
+  let trumpWidth: CGFloat
   @State var keep = Set<Card>()
   var minimum: Int { game.minKeep ?? 1 }
   var action: String {
@@ -192,12 +215,15 @@ struct DrawSurface: View {
   var body: some View {
     VStack(spacing: 10) {
       Spacer(minLength: 0)
+      if let suit = game.trumpSuit {
+        CalledTrump(suit: suit, width: min(trumpWidth, game.myHand.count > 5 ? 52 : 70))
+      }
       Text(game.myKeep == nil ? "Choose cards to keep" : "Cards saved").font(.title2.bold())
       if let kept = game.myKeep {
         Text("\(game.keptSeats?.count ?? 0) of \(game.players.count) ready")
         HStack { ForEach(kept) { Face(card: $0).frame(maxWidth: 62) } }
       } else {
-        Text(game.myHand.count > 5 ? "The + marks your kitty cards." : "Tap again to discard.")
+        Text(game.myHand.count > 5 ? "The + marks your kitty cards." : "Tap to keep or discard.")
           .font(.subheadline)
         let columns = game.myHand.count > 5 ? 4 : 5
         LazyVGrid(
@@ -210,6 +236,11 @@ struct DrawSurface: View {
             } label: {
               VStack(spacing: 4) {
                 Face(card: card).frame(maxHeight: 116)
+                  .overlay {
+                    if checked {
+                      RoundedRectangle(cornerRadius: 8).strokeBorder(Color.honey, lineWidth: 3)
+                    }
+                  }
                   .overlay(alignment: .topTrailing) {
                     if game.myHand.dropFirst(5).contains(card) {
                       Image(systemName: "plus.circle.fill").foregroundStyle(Color.pine, Color.honey)
@@ -218,10 +249,10 @@ struct DrawSurface: View {
                   }
                 Text(checked ? "✓ Keep" : "Out").font(.subheadline.bold()).minimumScaleFactor(0.75)
                   .lineLimit(1).foregroundStyle(checked ? Color.honey : .white)
-              }.opacity(checked ? 1 : 0.64)
+              }
             }.buttonStyle(.plain).accessibilityLabel(
-              card.spoken + (checked ? ", keep" : ", discard")
-            ).accessibilityAddTraits(checked ? .isSelected : [])
+              card.spoken + (game.isTrump(card) ? ", trump" : "") + (checked ? ", keep" : ", discard")
+            ).accessibilityAddTraits(checked ? .isSelected : []).accessibilityIdentifier("drawCard")
           }
         }.frame(maxWidth: 390)
         Spacer(minLength: 0)
@@ -300,7 +331,7 @@ struct TrickSurface: View {
   }
   func label(_ player: Player, _ tally: String, _ highlight: Bool) -> some View {
     VStack(spacing: 1) {
-      Text(game.name(player.id)).font(.system(size: 16, weight: .semibold)).padding(.horizontal, 4)
+      Text(game.tableName(player.id)).font(.system(size: 16, weight: .semibold)).padding(.horizontal, 4)
         .foregroundStyle(highlight ? Color.pine : player.id == game.mySeat ? Color.honey : .white)
         .background(highlight ? Color.honey : Color.clear, in: Capsule())
       Text(tally).font(.system(size: 14, weight: .medium)).monospacedDigit()
@@ -320,7 +351,7 @@ struct ScoreGrid: View {
       }.font(.caption.bold())
       ForEach(game.players) { p in
         GridRow {
-          Text(game.name(p.id)).frame(maxWidth: .infinity, alignment: .leading)
+          Text(game.tableName(p.id)).frame(maxWidth: .infinity, alignment: .leading)
           if !game.is45 { Text(game.bid(p.id)) }
           Text(String(p.tricksWon))
           if game.is45 || game.ended {
@@ -343,6 +374,13 @@ struct ScoreSheet: View {
     NavigationStack {
       List {
         Section("Hand \(game.roundNumber+1)") {
+          if game.teamCount == 3 {
+            ForEach(game.sides, id: \.self) { side in
+              let pair = game.players.filter { game.team($0.id) == side }
+              Text("Team " + AuctionTeams.letter(side) + " · " + pair.map { game.name($0.id) }.joined(separator: " & "))
+                .font(.subheadline.bold())
+            }
+          }
           ScoreGrid(game: game)
           if let i = game.highTrumpSeat, let card = game.highTrumpCard {
             Text("High trump · " + game.name(i) + " · " + card.id + " +5")

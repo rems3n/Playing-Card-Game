@@ -46,7 +46,7 @@ struct GameTable: View {
               center(trumpWidth: cardWidth).frame(
                 maxWidth: .infinity,
                 minHeight: game.phase == "playing" || game.review
-                  ? max(224, height - (wide ? 125 : 337) - (game.trumpCard == nil ? 0 : 54)) : nil, maxHeight: .infinity)
+                  ? max(224, height - (wide ? 125 : 337) - (game.trumpSuit == nil ? 0 : 54)) : nil, maxHeight: .infinity)
               dock.frame(width: wide ? box.size.width * 0.42 : nil)
             }
           }
@@ -124,16 +124,16 @@ struct GameTable: View {
         sheet = .scores
       } label: {
         if game.is45 {
-          let me = game.mySeat % 2
-          HStack(spacing: 12) {
-            side(me, game.players.count == 2 ? "You" : "Us")
-            side(1 - me, game.players.count == 2 ? "Rival" : "Them")
+          HStack(spacing: game.teamCount == 3 ? 7 : 12) {
+            ForEach(game.sides, id: \.self) { team in
+              side(team, game.sideName(team))
+            }
           }.frame(maxWidth: .infinity)
         } else {
           Text("Scores · \(game.scores[safe:game.mySeat] ?? 0) pts").font(.headline).lineLimit(1)
             .minimumScaleFactor(0.7).frame(maxWidth: .infinity)
         }
-      }.frame(minHeight: 44).accessibilityHint("See all scores")
+      }.frame(minHeight: 44).accessibilityHint("See all scores").accessibilityIdentifier("scores")
       if arena.callEnabled {
         Button {
           sheet = .call
@@ -160,7 +160,7 @@ struct GameTable: View {
   func side(_ index: Int, _ label: String) -> some View {
     VStack(spacing: 1) {
       Text(label + " " + String(game.scores[safe: index] ?? 0)).bold().foregroundStyle(
-        index == game.mySeat % 2 ? Color.honey : .white)
+        index == game.myTeam ? Color.honey : .white)
       if game.phase == "playing" || game.review {
         Text("Hand \(game.teamPoints(index))").font(.caption)
       }
@@ -172,8 +172,12 @@ struct GameTable: View {
     let hand = game.is45 ? "Hand \(game.roundNumber+1)" : "Hand \(game.roundNumber+1)/13"
     let trick = "Trick \(number+1)/\(game.handSize ?? 5)"
     return HStack(spacing: 4) {
-      if !game.is45, playing, let card = game.trumpCard {
-        TurnedTrump(card: card, width: wide ? 38 : 50)
+      if playing, let suit = game.trumpSuit {
+        if game.is45 {
+          CalledTrump(suit: suit, width: wide ? 38 : 50)
+        } else if let card = game.trumpCard {
+          TurnedTrump(card: card, width: wide ? 38 : 50)
+        }
         Spacer()
         VStack(alignment: .trailing, spacing: 3) {
           Text(hand)
@@ -187,14 +191,9 @@ struct GameTable: View {
         } else if let dealer = game.dealerSeat {
           Text("Dealer · " + game.name(dealer))
         }
-        if game.is45 || game.trumpCard == nil {
+        if game.is45 && game.trumpSuit == nil {
           Spacer()
-          if let suit = game.trumpSuit {
-            Text("Trump " + suit.symbol).bold().foregroundStyle(Color.honey)
-              .accessibilityLabel("Trump " + suit.name)
-          } else {
-            Text("Auction").bold().foregroundStyle(Color.honey)
-          }
+          Text("Auction").bold().foregroundStyle(Color.honey)
         }
       }
     }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 4).overlay(
@@ -204,7 +203,7 @@ struct GameTable: View {
   @ViewBuilder func center(trumpWidth: CGFloat) -> some View {
     switch game.phase {
     case "bidding": BidSurface(game: game, trumpWidth: trumpWidth).id(game.actionKey)
-    case "drawing": DrawSurface(game: game).id(game.actionKey)
+    case "drawing": DrawSurface(game: game, trumpWidth: trumpWidth).id(game.actionKey)
     case "playing", "trick_resolution": TrickSurface(game: game).frame(minHeight: 224)
     default: ProgressView("Dealing…").tint(.white)
     }
@@ -266,7 +265,7 @@ struct GameTable: View {
   var resultTitle: String {
     if !game.over { return "Hand \(game.roundNumber+1) complete" }
     if game.is45, let winner = game.winnerSeat {
-      return winner % 2 == game.mySeat % 2 ? "You won!" : "You lost"
+      return game.team(winner) == game.myTeam ? "You won!" : "You lost"
     }
     guard let best = game.scores.max(), let i = game.scores.firstIndex(of: best) else {
       return "Final scores"
@@ -280,15 +279,15 @@ struct GameTable: View {
       Text(resultTitle).font(.system(.title, design: .serif).bold()).multilineTextAlignment(.center)
         .foregroundStyle(Color.honey)
       if game.is45, let i = game.declarerSeat {
-        Text("\(game.name(i)) bid \(game.contract ?? 0) · Took \(game.teamPoints(i%2))").bold()
+        Text("\(game.name(i)) bid \(game.contract ?? 0) · Took \(game.teamPoints(game.team(i)))").bold()
         HStack {
-          ForEach([game.mySeat % 2, 1 - game.mySeat % 2], id: \.self) { side in
+          ForEach(game.sides, id: \.self) { side in
             VStack {
-              Text(side == game.mySeat % 2 ? "Your side" : "Other side")
+              Text(game.sideName(side)).bold()
               Text(signed(game.roundScores[safe: side] ?? 0)).font(.largeTitle.bold())
                 .foregroundStyle(Color.honey)
               if (game.roundScores[safe: side] ?? 0) < 0 { Text("Missed bid") }
-            }.padding().frame(maxWidth: .infinity).background(
+            }.padding(game.teamCount == 3 ? 8 : 16).frame(maxWidth: .infinity).background(
               .black.opacity(0.15), in: RoundedRectangle(cornerRadius: 18))
           }
         }

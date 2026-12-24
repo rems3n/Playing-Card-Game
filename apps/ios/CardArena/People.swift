@@ -303,7 +303,7 @@ struct RuleBook: View {
       if game == .auction {
         Section("First to 120") {
           Text(
-            "Play head-to-head or in two teams seated alternately. Each trick is worth 5 points. Whoever plays the highest trump of the hand earns 5 more."
+            "Play head-to-head or with partners across the table. Six players form three pairs in seats 1 and 4, 2 and 5, 3 and 6. Each trick is worth 5 points. Whoever plays the highest trump of the hand earns 5 more."
           )
         }
         Section("Bid and draw") {

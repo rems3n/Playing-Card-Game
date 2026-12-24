@@ -200,7 +200,8 @@ struct Home: View {
                 get: { game.seats.firstIndex(of: seats) ?? 0 }, set: { seats = game.seats[$0] }),
               in: 0...(game.seats.count - 1)
             ) {
-              Text("\(seats) players").font(.headline).monospacedDigit()
+              Text(game == .auction && seats == 6 ? "6 players · 3 pairs" : "\(seats) players")
+                .font(.headline).monospacedDigit()
             }.padding(.vertical, 6).accessibilityIdentifier("seats")
             Divider()
             HStack {
@@ -294,15 +295,17 @@ struct WaitingRoom: View {
       Section("At the table · \(room.players.count)/\(room.maxPlayers)") {
         ForEach(0..<room.maxPlayers, id: \.self) { i in
           let seat = room.players.first { $0.id == i }
+          let count = AuctionTeams.count(room.maxPlayers)
+          let team = i % count
           HStack {
             Text("\(i+1)").font(.subheadline.bold()).frame(width: 28, height: 28).background(
-              room.gameType == .auction && i % 2 == 0 ? Color.honey : Color.gray.opacity(0.18),
+              room.gameType == .auction && team == (room.mySeat ?? 0) % count ? Color.honey : Color.gray.opacity(0.18),
               in: Circle()
             ).foregroundStyle(Color.pine)
             VStack(alignment: .leading) {
               Text(seat?.displayName ?? "Open seat").font(.headline)
               if room.gameType == .auction && room.maxPlayers > 2 {
-                Text(i % 2 == 0 ? "Team A" : "Team B").font(.caption)
+                Text("Team " + AuctionTeams.letter(team)).font(.caption)
               }
             }
             Spacer()

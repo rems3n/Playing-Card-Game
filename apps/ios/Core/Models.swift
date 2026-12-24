@@ -80,7 +80,17 @@ struct Trick: Decodable {
   let cards: [Play], winningSeat: Int, roundNumber: Int, trickNumber: Int, points: Int
 }
 struct LayOff: Decodable { let ownerSeat: Int, meldIndex: Int, card: Card }
+struct TableConfig: Decodable {
+  let teamCount: Int?
+}
+
+enum AuctionTeams {
+  static func count(_ seats: Int) -> Int { seats == 6 ? 3 : 2 }
+  static func letter(_ team: Int) -> String { ["A", "B", "C"][team] }
+}
+
 struct Match: Decodable {
+  let config: TableConfig?
   let gameId: String, gameType: Game, phase: String, players: [Player], mySeat: Int
   let myHand: [Card], legalMoves: [Card], currentTrick: [Play], currentPlayerSeat: Int
   let scores: [Int], roundScores: [Int], roundNumber: Int, trickNumber: Int
@@ -127,8 +137,20 @@ struct Match: Decodable {
     if is45 { return (players[safe: i]?.tricksWon ?? 0) * 5 + (highTrumpSeat == i ? 5 : 0) }
     return roundScores[safe: i] ?? 0
   }
+  var teamCount: Int { is45 && players.count == 6 && config?.teamCount != 2 ? 3 : 2 }
+  func team(_ seat: Int) -> Int { seat % teamCount }
+  var myTeam: Int { team(mySeat) }
+  var sides: [Int] { (0..<teamCount).map { (myTeam + $0) % teamCount } }
+  func sideName(_ side: Int) -> String {
+    if players.count == 2 { return side == myTeam ? "You" : "Rival" }
+    if teamCount == 3 { return (side == myTeam ? "Us " : "") + AuctionTeams.letter(side) }
+    return side == myTeam ? "Us" : "Them"
+  }
+  func tableName(_ seat: Int) -> String {
+    teamCount == 3 ? AuctionTeams.letter(team(seat)) + " · " + name(seat) : name(seat)
+  }
   func teamPoints(_ side: Int) -> Int {
-    players.filter { $0.id % 2 == side }.reduce(0) { $0 + handPoints($1.id) }
+    players.filter { team($0.id) == side }.reduce(0) { $0 + handPoints($1.id) }
   }
   var cardsOnTable: [Play] { review ? (lastTrick?.cards ?? currentTrick) : currentTrick }
   var valid: Bool {
@@ -177,11 +199,14 @@ struct ResultSeat: Decodable, Identifiable {
   var id: Int { seatPosition }
 }
 struct ResultRow: Decodable, Identifiable {
+  let config: TableConfig?
   let id: String, gameType: Game, myScore: Int, mySeat: Int, players: [ResultSeat],
     completedAt: String?, winnerSeat: Int?, finalScores: [Int]
   var outcome: String {
     if gameType.teams, let winner = winnerSeat, winner >= 0 {
-      return winner % 2 == mySeat % 2 ? "Won" : "Finished"
+      // Completed games without a format were played with alternating teams.
+      let teams = gameType == .auction && config?.teamCount == 3 ? 3 : 2
+      return winner % teams == mySeat % teams ? "Won" : "Finished"
     }
     let best = [.hearts, .rummy].contains(gameType) ? finalScores.min() : finalScores.max()
     guard myScore == best else { return "Finished" }

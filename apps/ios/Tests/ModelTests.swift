@@ -7,6 +7,18 @@ import XCTest
 #endif
 
 final class ModelTests: XCTestCase {
+  func testAuctionPairsAndHistory() throws {
+    XCTAssertEqual((0..<6).map { $0 % AuctionTeams.count(6) }, [0,1,2,0,1,2])
+    XCTAssertEqual(AuctionTeams.count(4), 2)
+    for teams in [2, 3] {
+      for seat in 0..<6 {
+        let json = #"{"id":"a","gameType":"forty-fives","myScore":120,"mySeat":\#(seat),"players":[],"winnerSeat":2,"finalScores":[0,0,120,0,0,120],"config":{"teamCount":\#(teams)}}"#
+        let result = try JSONDecoder().decode(ResultRow.self, from: Data(json.utf8))
+        XCTAssertEqual(result.outcome, seat % teams == 2 % teams ? "Won" : "Finished")
+      }
+    }
+  }
+
   func testConfiguration() {
     XCTAssertEqual(Game.auction.seats, [2, 4, 6])
     XCTAssertEqual(Game.seven.seats.last, 7)

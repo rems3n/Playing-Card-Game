@@ -61,6 +61,45 @@ final class PhoneTests: XCTestCase {
     XCTAssertEqual(app.switches["joinMic"].firstMatch.value as? String, "0")
   }
 
+  func testSixPlayerDraw() throws {
+    let app = XCUIApplication()
+    var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Hands.auction.utf8)) as? [String: Any])
+    var players = try XCTUnwrap(state["players"] as? [[String: Any]])
+    for i in 4...5 {
+      var player = players[0]
+      player["seatIndex"] = i
+      player["displayName"] = "Player " + String(i+1)
+      players.append(player)
+    }
+    state["players"] = players
+    state["config"] = ["maxPlayers": 6, "targetScore": 120, "teamCount": 3]
+    state["phase"] = "drawing"
+    state["scores"] = [35, 15, 60, 35, 15, 60]
+    state["roundScores"] = [0, 0, 0, 0, 0, 0]
+    state["currentTrick"] = []
+    state["legalMoves"] = []
+    state["minKeep"] = 2
+    state["trumpSuit"] = "D"
+    app.launchEnvironment["TEST_HAND"] = String(decoding: try JSONSerialization.data(withJSONObject: state), as: UTF8.self)
+    app.launch()
+    let cards = app.buttons.matching(identifier: "drawCard")
+    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 15))
+    XCTAssertEqual(cards.count, 5)
+    XCTAssertEqual(app.descendants(matching: .any)["calledTrump"].label, "Trump, Diamonds")
+    XCTAssertTrue(app.buttons["keep"].isHittable)
+    let image = XCTAttachment(screenshot: app.screenshot())
+    image.lifetime = .keepAlways
+    add(image)
+    let last = cards.element(boundBy: 4)
+    XCTAssertFalse(last.isSelected)
+    last.tap()
+    XCTAssertTrue(last.isSelected)
+    app.buttons["scores"].tap()
+    XCTAssertTrue(app.staticTexts["Team C · You & Player 6"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["Team A · Player 1 & Player 4"].exists)
+    XCTAssertTrue(app.staticTexts["Team B · Player 2 & Player 5"].exists)
+  }
+
   func testAuctionPlay() { checkSelection(Hands.auction, count: 5) }
   func testSevenPlay() { checkSelection(Hands.seven, count: 7) }
 
