@@ -4,6 +4,8 @@ import SwiftUI
 
 @MainActor final class TableCall: ObservableObject {
   let room = Room()
+  @Published var placements: [String: VideoPlacement] = [:]
+  @Published var hideVideos = false
   @Published var active = false
   @Published var joining = false
   @Published var microphone = false
@@ -20,7 +22,7 @@ import SwiftUI
     needsSettings = false
     error = nil
     connection = Task {
-      defer { joining = false }
+      defer { if !Task.isCancelled { joining = false } }
       do {
         try await room.connect(url: ticket.url, token: ticket.token)
         if Task.isCancelled {
@@ -51,6 +53,7 @@ import SwiftUI
     do {
       if video {
         _ = try await room.localParticipant.setCamera(enabled: enabled)
+        if enabled && !Task.isCancelled { hideVideos = false }
       } else {
         _ = try await room.localParticipant.setMicrophone(enabled: enabled)
       }
@@ -81,6 +84,8 @@ import SwiftUI
     connection?.cancel()
     connection = nil
     active = false
+    placements = [:]
+    hideVideos = false
     camera = false
     microphone = false
     joining = false
@@ -113,18 +118,26 @@ struct CallSheet: View {
                 call.toggle(true)
               } label: {
                 Label(
-                  call.camera ? "Stop video" : "Video",
+                  call.camera ? "Stop video" : "Start video",
                   systemImage: call.camera ? "video.fill" : "video.slash.fill")
               }
             }.buttonStyle(.bordered).controlSize(.large).disabled(call.joining || call.changing)
-            if call.camera || call.microphone {
-              Text("Returning to the table keeps your call live.").font(.footnote)
-            }
+            VStack(alignment: .leading, spacing: 8) {
+              Text("Videos on the table").font(.headline)
+              Text("Drag a video to move it. Tap to change its size. Hiding videos keeps the call and camera settings unchanged.")
+                .font(.subheadline).foregroundStyle(.secondary)
+              Toggle("Show videos", isOn: Binding(get: { !call.hideVideos }, set: { call.hideVideos = !$0 }))
+              Button("Reset video positions and sizes") {
+                call.placements = [:]
+                call.hideVideos = false
+              }.frame(minHeight: 44)
+            }.padding().background(Color.felt.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
             Button("Return to table") { dismiss() }.buttonStyle(MainAction())
             Button("Leave call", role: .destructive) { call.leave() }.frame(minHeight: 44)
           } else {
-            Image(systemName: video ? "video.circle.fill" : "phone.circle.fill")
-              .font(.system(size: 64)).foregroundStyle(Color.felt).accessibilityHidden(true)
+            Text("Join the players at this table. Turn on your camera for video or just your microphone to talk. Leave both off to listen.")
+              .frame(maxWidth: .infinity, alignment: .leading)
+            if call.joining { ProgressView("Joining…") }
             VStack(spacing: 12) {
               Toggle(isOn: $video) {
                 Label("Camera", systemImage: video ? "video.fill" : "video.slash.fill")
@@ -134,7 +147,9 @@ struct CallSheet: View {
                 Label("Microphone", systemImage: audio ? "mic.fill" : "mic.slash.fill")
               }.accessibilityIdentifier("joinMic").frame(minHeight: 48)
             }.font(.headline).disabled(waiting || call.joining)
-            Button(waiting || call.joining ? "Joining…" : video ? "Join with video" : "Join without video") {
+            Text(video ? (audio ? "Others will see and hear you." : "Others will see you. Your mic will be off.") : (audio ? "Others will hear you. Your camera will be off." : "Your camera and microphone will stay off."))
+              .font(.subheadline).foregroundStyle(.secondary)
+            Button(waiting || call.joining ? "Joining…" : video ? "Join with video" : audio ? "Join with audio" : "Join to listen") {
               call.error = nil
               call.needsSettings = false
               waiting = true
@@ -147,7 +162,8 @@ struct CallSheet: View {
             Button("Open Settings") { openURL(url) }.buttonStyle(.bordered)
           }
         }.padding()
-      }.navigationTitle("Table call").toolbar { Button("Done") { dismiss() } }
+      }.navigationTitle("Video & audio").navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button(call.active ? "Table" : "Close") { dismiss() } }
     }.onChange(of: arena.ticket?.token) { _, _ in
       guard waiting, let ticket = arena.ticket else { return }
       waiting = false
@@ -184,7 +200,7 @@ struct CallPerson: View {
   let local: Bool
   var body: some View {
     VStack {
-      if let track = person.firstCameraVideoTrack {
+      if person.isCameraEnabled(), let track = person.firstCameraVideoTrack {
         SwiftUIVideoView(track).frame(height: 130).clipShape(RoundedRectangle(cornerRadius: 12))
       } else {
         Image(systemName: person.isMicrophoneEnabled() ? "mic.fill" : "mic.slash.fill").font(.title)

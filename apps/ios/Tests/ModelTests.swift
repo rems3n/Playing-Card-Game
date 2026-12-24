@@ -55,3 +55,25 @@ extension ModelTests {
     }
   }
 }
+
+final class VideoPlacementTests: XCTestCase {
+  func testDragAndRotationKeepTileOutOfHand() {
+    let slot = CGRect(x: 100, y: 0, width: 90, height: 86)
+    var tile = VideoPlacement()
+    let area = CGSize(width: 360, height: 310)
+    XCTAssertEqual(tile.rect(in: area, slot: slot), slot)
+    tile.move(CGSize(width: 800, height: 900), in: area, slot: slot)
+    XCTAssertEqual(tile.location, CGPoint(x: 1, y: 1))
+    let rotated = CGSize(width: 310, height: 148)
+    for size in [VideoPlacement.Size.minimized, .small, .regular, .large, .maximum] {
+      tile.size = size
+      let frame = tile.rect(in: rotated, slot: slot)
+      XCTAssertTrue(CGRect(origin: .zero, size: rotated).contains(frame))
+      XCTAssertEqual(frame.maxY, rotated.height)
+      XCTAssertGreaterThanOrEqual(frame.height, 44)
+    }
+    tile.size = .regular
+    tile.move(CGSize(width: -900, height: -800), in: rotated, slot: slot)
+    XCTAssertEqual(tile.location, .zero)
+  }
+}

@@ -43,7 +43,9 @@ struct GameTable: View {
               wide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 5))
             layout {
               let cardWidth: CGFloat = wide ? 46 : height < 620 ? 54 : height < 715 ? 70 : 92
-              center(trumpWidth: cardWidth).frame(
+              VideoFelt(call: call, room: call.room, compact: wide || height < 700,
+                        choosing: game.phase == "drawing" || game.phase == "bidding",
+                        content: center(trumpWidth: cardWidth)).frame(
                 maxWidth: .infinity,
                 minHeight: game.phase == "playing" || game.review
                   ? max(224, height - (wide ? 125 : 337) - (game.trumpSuit == nil ? 0 : 54)) : nil, maxHeight: .infinity)
@@ -138,9 +140,15 @@ struct GameTable: View {
         Button {
           sheet = .call
         } label: {
-          Image(systemName: call.camera ? "video.fill" : call.active ? "phone.fill" : "phone").frame(width: 44, height: 44)
-            .background(call.active ? Color.felt : Color.white.opacity(0.11), in: Circle())
-        }.accessibilityLabel(call.camera ? "Table call, camera on" : "Table call")
+          VStack(spacing: 1) {
+            Image(systemName: call.active ? (call.camera ? "video.fill" : "phone.fill") : "video")
+              .font(.body)
+            Text(call.active ? "Live" : "Video").font(.caption2.bold()).lineLimit(1)
+          }.frame(minWidth: 48, minHeight: 44)
+            .foregroundStyle(call.active ? Color.pine : Color.white)
+            .background(call.active ? Color.honey : Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
+        }.accessibilityLabel("Video and audio call").accessibilityIdentifier("videoCall")
+          .accessibilityValue(call.active ? "Camera \(call.camera ? "on" : "off"), microphone \(call.microphone ? "on" : "off")" : "Not connected")
       }
       Button {
         sheet = .chat
@@ -335,6 +343,9 @@ struct GameTable: View {
     NavigationStack {
       List {
         Section {
+          if arena.callEnabled {
+            Button(call.active ? "Video and audio controls" : "Join a video or audio call") { sheet = .call }
+          }
           Button("Scores by player") { sheet = .scores }
           if let last = game.lastTrick {
             Button("Last trick") {

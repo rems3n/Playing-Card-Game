@@ -52,8 +52,13 @@ final class PhoneTests: XCTestCase {
     let trump = app.descendants(matching: .any)["turnedTrump"]
     XCTAssertEqual(trump.label, "Trump, 7 of Hearts")
     XCTAssertGreaterThan(trump.frame.height, 90)
-    app.buttons["Table call"].tap()
-    XCTAssertTrue(app.buttons["Join without video"].waitForExistence(timeout: 6))
+    app.buttons["videoCall"].tap()
+    XCTAssertTrue(app.buttons["Join to listen"].waitForExistence(timeout: 6))
+    let mic = app.switches["joinMic"].firstMatch
+    XCTAssertEqual(mic.value as? String, "0")
+    mic.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertTrue(app.buttons["Join with audio"].waitForExistence(timeout: 4))
+    mic.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     let camera = app.switches["joinCamera"].firstMatch
     XCTAssertTrue(camera.exists)
     camera.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
