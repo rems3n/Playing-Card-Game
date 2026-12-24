@@ -7,7 +7,6 @@ struct VideoFelt<Content: View>: View {
   @ObservedObject var call: TableCall
   @ObservedObject var room: Room
   let compact: Bool
-  let choosing: Bool
   let content: Content
   @State private var page = 0
   @State private var front: String?
@@ -49,7 +48,7 @@ struct VideoFelt<Content: View>: View {
             let slot = CGRect(x: start + CGFloat(item.offset) * step + 2, y: 0,
                               width: step - 4, height: height)
             VideoFace(person: item.element, local: item.element === room.localParticipant,
-                      area: CGSize(width: max(0, available), height: choosing && call.placements[id]?.size != .maximum ? height : box.size.height),
+                      area: CGSize(width: max(0, available), height: box.size.height),
                       slot: slot, placement: Binding(
                         get: { call.placements[id] ?? VideoPlacement() },
                         set: { call.placements[id] = $0 }),

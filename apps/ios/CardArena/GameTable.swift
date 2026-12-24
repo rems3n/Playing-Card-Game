@@ -44,7 +44,6 @@ struct GameTable: View {
             layout {
               let cardWidth: CGFloat = wide ? 46 : height < 620 ? 54 : height < 715 ? 70 : 92
               VideoFelt(call: call, room: call.room, compact: wide || height < 700,
-                        choosing: game.phase == "drawing" || game.phase == "bidding",
                         content: center(trumpWidth: cardWidth)).frame(
                 maxWidth: .infinity,
                 minHeight: game.phase == "playing" || game.review
