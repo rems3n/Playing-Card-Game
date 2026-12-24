@@ -1,3 +1,5 @@
+.app-shell:has(.bg-table) > .site-header { display:none }
+body:has(.bg-table) { overscroll-behavior:none; background:#142e30 }
 .bg-table.table-main {
   --ink:#142e30; --gold:#ffdb91; --felt:#143c3d;
   display:flex; flex-direction:column; width:100%; max-width:1020px; margin:auto;
@@ -90,4 +92,12 @@
   .bg-actions {flex-wrap:wrap;justify-content:center}
   .bg-dice {justify-content:center;width:100%}
   .bg-player {min-height:23px;font-size:11px}
+}
+
+.bg-point[data-source=true] small {color:var(--gold);text-decoration:underline;text-underline-offset:2px}
+.bg-point[data-source=true] .bg-stone:last-child {outline:2px solid #ffda66; box-shadow:0 0 0 4px #163e3a}
+@media(max-width:365px){
+  .bg-table > header strong {font-size:14px}
+  .bg-table > header {gap:3px;font-size:12px}
+  .bg-table > header a,.bg-table > header button:not(.vc-trigger) {padding:0 4px}
 }
