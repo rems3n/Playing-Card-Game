@@ -10,9 +10,14 @@ import SwiftUI
   @Published var camera = false
   @Published var error: String?
   private var connection: Task<Void, Never>?
-  func connect(_ ticket: Ticket) {
+  @Published var changing = false
+  @Published var needsSettings = false
+  private var change: Task<Void, Never>?
+
+  func connect(_ ticket: Ticket, video: Bool, audio: Bool) {
     guard !active, !joining else { return }
     joining = true
+    needsSettings = false
     error = nil
     connection = Task {
       defer { joining = false }
@@ -23,25 +28,56 @@ import SwiftUI
           return
         }
         active = true
+        if video { await setDevice(video: true, enabled: true) }
+        if audio { await setDevice(video: false, enabled: true) }
       } catch {
         if !Task.isCancelled { self.error = "Couldn’t join the call. Check your connection." }
       }
     }
   }
+  private func setDevice(video: Bool, enabled: Bool) async {
+    guard active, !Task.isCancelled else { return }
+    let device = video ? "Camera" : "Microphone"
+    let type: AVMediaType = video ? .video : .audio
+    if enabled {
+      let allowed = await AVCaptureDevice.requestAccess(for: type)
+      guard active, !Task.isCancelled else { return }
+      guard allowed else {
+        needsSettings = true
+        error = (error.map { $0 + " " } ?? "") + device + " access is off. Enable it in Settings."
+        return
+      }
+    }
+    do {
+      if video {
+        _ = try await room.localParticipant.setCamera(enabled: enabled)
+      } else {
+        _ = try await room.localParticipant.setMicrophone(enabled: enabled)
+      }
+    } catch {
+      guard active, !Task.isCancelled else { return }
+      self.error = (self.error.map { $0 + " " } ?? "") + device + " didn’t switch. Try again."
+    }
+    guard active, !Task.isCancelled else { return }
+    camera = room.localParticipant.isCameraEnabled()
+    microphone = room.localParticipant.isMicrophoneEnabled()
+  }
+
   func toggle(_ video: Bool) {
-    Task {
-      do {
-        if video {
-          _ = try await room.localParticipant.setCamera(enabled: !camera)
-          camera = room.localParticipant.isCameraEnabled()
-        } else {
-          _ = try await room.localParticipant.setMicrophone(enabled: !microphone)
-          microphone = room.localParticipant.isMicrophoneEnabled()
-        }
-      } catch { self.error = "Check the camera and microphone permissions in Settings." }
+    guard active, !changing, !joining else { return }
+    error = nil
+    needsSettings = false
+    changing = true
+    change = Task {
+      await setDevice(video: video, enabled: video ? !camera : !microphone)
+      if !Task.isCancelled { changing = false }
     }
   }
   func leave() {
+    change?.cancel()
+    changing = false
+    error = nil
+    needsSettings = false
     connection?.cancel()
     connection = nil
     active = false
@@ -56,6 +92,9 @@ struct CallSheet: View {
   @Environment(\.dismiss) var dismiss
   @ObservedObject var call: TableCall
   @State var waiting = false
+  @State private var video = false
+  @State private var audio = false
+  @Environment(\.openURL) private var openURL
   var body: some View {
     NavigationStack {
       ScrollView {
@@ -77,31 +116,52 @@ struct CallSheet: View {
                   call.camera ? "Stop video" : "Video",
                   systemImage: call.camera ? "video.fill" : "video.slash.fill")
               }
-            }.buttonStyle(.bordered).controlSize(.large)
+            }.buttonStyle(.bordered).controlSize(.large).disabled(call.joining || call.changing)
+            if call.camera || call.microphone {
+              Text("Returning to the table keeps your call live.").font(.footnote)
+            }
             Button("Return to table") { dismiss() }.buttonStyle(MainAction())
             Button("Leave call", role: .destructive) { call.leave() }.frame(minHeight: 44)
           } else {
-            Image(systemName: "phone.circle.fill").font(.system(size: 68)).foregroundStyle(
-              Color.felt)
-            Text("Join with your microphone muted and camera off.").multilineTextAlignment(.center)
-            Button(waiting || call.joining ? "Joining…" : "Join call") {
+            Image(systemName: video ? "video.circle.fill" : "phone.circle.fill")
+              .font(.system(size: 64)).foregroundStyle(Color.felt).accessibilityHidden(true)
+            VStack(spacing: 12) {
+              Toggle(isOn: $video) {
+                Label("Camera", systemImage: video ? "video.fill" : "video.slash.fill")
+              }.accessibilityIdentifier("joinCamera").frame(minHeight: 48)
+              Divider()
+              Toggle(isOn: $audio) {
+                Label("Microphone", systemImage: audio ? "mic.fill" : "mic.slash.fill")
+              }.accessibilityIdentifier("joinMic").frame(minHeight: 48)
+            }.font(.headline).disabled(waiting || call.joining)
+            Button(waiting || call.joining ? "Joining…" : video ? "Join with video" : "Join without video") {
+              call.error = nil
+              call.needsSettings = false
               waiting = true
               arena.ticket = nil
               arena.move("media:token", lock: false)
             }.buttonStyle(MainAction()).disabled(waiting || call.joining || !arena.connected)
           }
           if let error = call.error { Text(error).foregroundStyle(Color.ruby) }
+          if call.needsSettings, let url = URL(string: UIApplication.openSettingsURLString) {
+            Button("Open Settings") { openURL(url) }.buttonStyle(.bordered)
+          }
         }.padding()
       }.navigationTitle("Table call").toolbar { Button("Done") { dismiss() } }
     }.onChange(of: arena.ticket?.token) { _, _ in
       guard waiting, let ticket = arena.ticket else { return }
       waiting = false
-      call.connect(ticket)
+      call.connect(ticket, video: video, audio: audio)
+      video = false
+      audio = false
       arena.ticket = nil
     }.task(id: waiting) {
       if waiting {
         try? await Task.sleep(for: .seconds(12))
-        if !Task.isCancelled { waiting = false }
+        if !Task.isCancelled && waiting {
+          waiting = false
+          call.error = "Couldn’t reach the call. Try joining again."
+        }
       }
     }
   }

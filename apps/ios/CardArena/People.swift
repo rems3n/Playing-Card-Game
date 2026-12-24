@@ -349,7 +349,7 @@ struct RuleBook: View {
         }
         Section("Play") {
           Text(
-            "The player left of the dealer leads. Follow suit whenever possible. Lead trump only after someone has played it, or if you have only trump. Highest trump wins, otherwise the highest card of the suit led wins. Aces are high. The winner leads next."
+            "The player left of the dealer leads. Follow suit whenever possible. You can lead trump on the first trick of each hand. After that, lead trump if it has been played or you hold only trump. Highest trump wins, otherwise the highest card of the suit led wins. Aces are high. The winner leads next."
           )
         }
         Section("Scoring") {

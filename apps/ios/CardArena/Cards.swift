@@ -14,10 +14,7 @@ struct Hand: View {
         ForEach(game.myHand) { card in
           let legal = game.mine && game.phase == "playing" && game.legalMoves.contains(card)
           let chosen = selected == card
-          Button {
-            withAnimation(.easeOut(duration: 0.14)) { selected = chosen ? nil : card }
-          } label: {
-            Face(card: card).frame(width: w, height: w * 1.4)
+          let face = Face(card: card).frame(width: w, height: w * 1.4)
               .overlay(alignment: .bottom) {
                 if game.isTrump(card) {
                   Capsule().fill(Color.orange).frame(width: w * 0.65, height: 4).padding(.bottom, 1)
@@ -30,10 +27,20 @@ struct Hand: View {
               }
               .opacity(game.mine && game.phase == "playing" && !legal ? 0.44 : 1)
               .offset(y: chosen ? -7 : 0)
-          }.buttonStyle(.plain).disabled(!legal || arena.sending || !arena.connected)
-            .accessibilityIdentifier(legal ? "legalCard" : "handCard")
-            .accessibilityLabel(card.spoken + (game.isTrump(card) ? ", trump" : ""))
-            .accessibilityAddTraits(chosen ? .isSelected : [])
+          let name = card.spoken + (game.isTrump(card) ? ", trump" : "")
+          if game.phase == "bidding" {
+            // A hand is a reference during the auction. Disabled buttons dim in SwiftUI.
+            face.accessibilityLabel(name).accessibilityIdentifier("bidCard")
+          } else {
+            Button {
+              withAnimation(.easeOut(duration: 0.14)) { selected = chosen ? nil : card }
+            } label: {
+              face
+            }.buttonStyle(.plain).disabled(!legal || arena.sending || !arena.connected)
+              .accessibilityIdentifier(legal ? "legalCard" : "handCard")
+              .accessibilityLabel(name)
+              .accessibilityAddTraits(chosen ? .isSelected : [])
+          }
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }.aspectRatio(CGFloat(count) / 1.4, contentMode: .fit).frame(maxWidth: CGFloat(count) * 84)
@@ -41,9 +48,34 @@ struct Hand: View {
   }
 }
 
+struct TurnedTrump: View {
+  let card: Card
+  let width: CGFloat
+  var body: some View {
+    HStack(spacing: width > 60 ? 18 : 10) {
+      Face(card: card)
+        .frame(width: width, height: width * 1.4)
+        .overlay {
+          RoundedRectangle(cornerRadius: width * 0.105, style: .continuous)
+            .strokeBorder(Color.honey, lineWidth: 2)
+        }
+        .shadow(color: .black.opacity(0.22), radius: 4, y: 3)
+      VStack(alignment: .leading, spacing: 1) {
+        Text("Trump").font(.subheadline.weight(.semibold)).foregroundStyle(Color.honey)
+        Text(card.suit.name).font(width > 60 ? .title.bold() : .headline).foregroundStyle(.white)
+      }.lineLimit(1).minimumScaleFactor(0.75)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Trump, " + card.spoken)
+    .accessibilityHint("Set aside for this hand")
+    .accessibilityIdentifier("turnedTrump")
+  }
+}
+
 struct BidSurface: View {
   @EnvironmentObject var arena: Arena
   let game: Match
+  let trumpWidth: CGFloat
   @State var choice: Int?
   @State var trump: Suit?
   var calls: [Suit] { (game.legalTrumpCalls ?? []).compactMap { Suit(rawValue: $0) } }
@@ -68,6 +100,10 @@ struct BidSurface: View {
   var body: some View {
     VStack(spacing: 10) {
       Spacer(minLength: 0)
+      if !game.is45, let card = game.trumpCard {
+        TurnedTrump(card: card, width: trumpWidth)
+          .padding(.bottom, trumpWidth > 66 ? 8 : 0)
+      }
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 2), spacing: 4)
       {
         ForEach(0..<game.players.count, id: \.self) { offset in

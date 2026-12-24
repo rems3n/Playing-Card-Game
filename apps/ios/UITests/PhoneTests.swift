@@ -16,6 +16,51 @@ final class PhoneTests: XCTestCase {
     XCTAssertTrue(app.navigationBars["My games"].waitForExistence(timeout: 4))
   }
 
+  private func bidding(_ hand: String, count: Int) throws -> XCUIApplication {
+    let app = XCUIApplication()
+    var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(hand.utf8)) as? [String: Any])
+    state["phase"] = "bidding"
+    state["bids"] = Array(repeating: NSNull(), count: (state["players"] as? [Any])?.count ?? 0)
+    state["legalBids"] = count == 7 ? Array(0...7) : [-1, 15, 20, 25, 30]
+    state["currentTrick"] = []
+    state["legalMoves"] = []
+    if count == 5 {
+      state.removeValue(forKey: "trumpSuit")
+      state.removeValue(forKey: "declarerSeat")
+      state.removeValue(forKey: "contract")
+    }
+    app.launchEnvironment["TEST_HAND"] = String(decoding: try JSONSerialization.data(withJSONObject: state), as: UTF8.self)
+    app.launch()
+    let handCards = app.descendants(matching: .any).matching(identifier: "bidCard")
+    XCTAssertTrue(handCards.firstMatch.waitForExistence(timeout: 15))
+    XCTAssertEqual(handCards.count, count)
+    XCTAssertFalse(app.buttons["bidCard"].exists)
+    XCTAssertTrue(app.buttons["legalBid"].firstMatch.isHittable)
+    let image = XCTAttachment(screenshot: app.screenshot())
+    image.lifetime = .keepAlways
+    add(image)
+    return app
+  }
+
+  func testAuctionBidding() throws {
+    let app = try bidding(Hands.auction, count: 5)
+    XCTAssertFalse(app.descendants(matching: .any)["turnedTrump"].exists)
+  }
+
+  func testSevenBiddingAndCallOptions() throws {
+    let app = try bidding(Hands.seven, count: 7)
+    let trump = app.descendants(matching: .any)["turnedTrump"]
+    XCTAssertEqual(trump.label, "Trump, 7 of Hearts")
+    XCTAssertGreaterThan(trump.frame.height, 90)
+    app.buttons["Table call"].tap()
+    XCTAssertTrue(app.buttons["Join without video"].waitForExistence(timeout: 6))
+    let camera = app.switches["joinCamera"].firstMatch
+    XCTAssertTrue(camera.exists)
+    camera.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertTrue(app.buttons["Join with video"].waitForExistence(timeout: 4))
+    XCTAssertEqual(app.switches["joinMic"].firstMatch.value as? String, "0")
+  }
+
   func testAuctionPlay() { checkSelection(Hands.auction, count: 5) }
   func testSevenPlay() { checkSelection(Hands.seven, count: 7) }
 
@@ -26,6 +71,9 @@ final class PhoneTests: XCTestCase {
     let legal = app.buttons.matching(identifier: "legalCard")
     let first = legal.firstMatch
     XCTAssertTrue(first.waitForExistence(timeout: 15))
+    if count == 7 {
+      XCTAssertEqual(app.descendants(matching: .any)["turnedTrump"].label, "Trump, 7 of Hearts")
+    }
     XCTAssertEqual(legal.count + app.buttons.matching(identifier: "handCard").count, count)
     XCTAssertFalse(app.buttons["confirmPlay"].exists)
     XCTAssertTrue(first.isHittable)

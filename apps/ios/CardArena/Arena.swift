@@ -60,6 +60,7 @@ struct Account: Codable {
       if let raw = ProcessInfo.processInfo.environment["TEST_HAND"],
         let hand = try? JSONDecoder().decode(Match.self, from: Data(raw.utf8)), hand.valid
       {
+        callEnabled = true
         nickname = "Tester"
         match = hand
         destination = .game(hand.gameId)

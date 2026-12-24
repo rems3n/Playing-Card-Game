@@ -34,7 +34,7 @@ struct GameTable: View {
             ForEach(game.players.filter { !$0.isAI && !$0.isConnected && $0.id != game.mySeat }) {
               p in disconnected(p)
             }
-            info
+            info(wide: wide)
           }
           if game.ended {
             results
@@ -42,10 +42,11 @@ struct GameTable: View {
             let layout =
               wide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 5))
             layout {
-              center.frame(
+              let cardWidth: CGFloat = wide ? 46 : height < 620 ? 54 : height < 715 ? 70 : 92
+              center(trumpWidth: cardWidth).frame(
                 maxWidth: .infinity,
                 minHeight: game.phase == "playing" || game.review
-                  ? max(224, height - (wide ? 125 : 337)) : nil, maxHeight: .infinity)
+                  ? max(224, height - (wide ? 125 : 337) - (game.trumpCard == nil ? 0 : 54)) : nil, maxHeight: .infinity)
               dock.frame(width: wide ? box.size.width * 0.42 : nil)
             }
           }
@@ -137,9 +138,9 @@ struct GameTable: View {
         Button {
           sheet = .call
         } label: {
-          Image(systemName: call.active ? "phone.fill" : "phone").frame(width: 44, height: 44)
+          Image(systemName: call.camera ? "video.fill" : call.active ? "phone.fill" : "phone").frame(width: 44, height: 44)
             .background(call.active ? Color.felt : Color.white.opacity(0.11), in: Circle())
-        }.accessibilityLabel("Table call")
+        }.accessibilityLabel(call.camera ? "Table call, camera on" : "Table call")
       }
       Button {
         sheet = .chat
@@ -165,32 +166,44 @@ struct GameTable: View {
       }
     }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
   }
-  var info: some View {
-    HStack(spacing: 4) {
-      Text(game.is45 ? "Hand \(game.roundNumber+1)" : "Hand \(game.roundNumber+1)/13")
-      Spacer()
-      if game.phase == "playing" || game.review {
-        let number =
-          game.review ? game.lastTrick?.trickNumber ?? game.trickNumber : game.trickNumber
-        Text("Trick \(number+1)/\(game.handSize ?? 5)")
-      } else if let dealer = game.dealerSeat {
-        Text("Dealer · " + game.name(dealer)).lineLimit(1)
-      }
-      Spacer()
-      if let suit = game.trumpSuit {
-        Text("Trump " + (game.trumpCard?.face ?? "") + suit.symbol).bold().foregroundStyle(
-          Color.honey
-        ).accessibilityLabel("Trump " + (game.trumpCard?.spoken ?? suit.name))
+  func info(wide: Bool) -> some View {
+    let playing = game.phase == "playing" || game.review
+    let number = game.review ? game.lastTrick?.trickNumber ?? game.trickNumber : game.trickNumber
+    let hand = game.is45 ? "Hand \(game.roundNumber+1)" : "Hand \(game.roundNumber+1)/13"
+    let trick = "Trick \(number+1)/\(game.handSize ?? 5)"
+    return HStack(spacing: 4) {
+      if !game.is45, playing, let card = game.trumpCard {
+        TurnedTrump(card: card, width: wide ? 38 : 50)
+        Spacer()
+        VStack(alignment: .trailing, spacing: 3) {
+          Text(hand)
+          Text(trick).bold()
+        }
       } else {
-        Text("Auction").bold().foregroundStyle(Color.honey)
+        Text(hand)
+        Spacer()
+        if playing {
+          Text(trick)
+        } else if let dealer = game.dealerSeat {
+          Text("Dealer · " + game.name(dealer))
+        }
+        if game.is45 || game.trumpCard == nil {
+          Spacer()
+          if let suit = game.trumpSuit {
+            Text("Trump " + suit.symbol).bold().foregroundStyle(Color.honey)
+              .accessibilityLabel("Trump " + suit.name)
+          } else {
+            Text("Auction").bold().foregroundStyle(Color.honey)
+          }
+        }
       }
     }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 4).overlay(
       alignment: .top
     ) { Divider().overlay(.white.opacity(0.25)) }
   }
-  @ViewBuilder var center: some View {
+  @ViewBuilder func center(trumpWidth: CGFloat) -> some View {
     switch game.phase {
-    case "bidding": BidSurface(game: game).id(game.actionKey)
+    case "bidding": BidSurface(game: game, trumpWidth: trumpWidth).id(game.actionKey)
     case "drawing": DrawSurface(game: game).id(game.actionKey)
     case "playing", "trick_resolution": TrickSurface(game: game).frame(minHeight: 224)
     default: ProgressView("Dealing…").tint(.white)
