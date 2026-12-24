@@ -28,7 +28,7 @@ export default function Home() {
         ? 4
         : 6;
   // Hearts and Spades seat four; Rummy two to six; the rest as chosen.
-  const seatChoices =
+  const seatChoices = game === GameType.Backgammon ? [2] :
     game === GameType.FortyFives
       ? [2, 4, 6]
       : game === GameType.Hearts || game === GameType.Spades
@@ -51,6 +51,8 @@ export default function Home() {
   const [error, setError] = useState("");
   const [resume, setResume] = useState<string | null>(null);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("game") === "backgammon")
+      setGame(GameType.Backgammon);
     if (
       new URLSearchParams(window.location.search).get("game") ===
       GameType.SevenSix
@@ -133,6 +135,7 @@ export default function Home() {
         targetScore:
           {
             [GameType.FortyFives]: 120,
+            [GameType.Backgammon]: 1,
             [GameType.Hearts]: 100,
             [GameType.Spades]: 500,
             [GameType.Rummy]: 100,
@@ -160,12 +163,13 @@ export default function Home() {
     [GameType.Hearts]: "Hearts",
     [GameType.Spades]: "Spades",
     [GameType.Rummy]: "Rummy",
+    [GameType.Backgammon]: "Backgammon",
   };
   return (
     <div className="club">
       <section className="ca-art">
         <div className="ca-fan" aria-hidden>
-          {["A♥", "J♠", "5♠"].map((v) => (
+          {(game === GameType.Backgammon ? ["⚂","⚅","⚄"] : ["A♥", "J♠", "5♠"]).map((v) => (
             <span key={v}>
               {v}
               <b>{v[1]}</b>
@@ -177,6 +181,8 @@ export default function Home() {
           <h1>{mode === "join" ? "Join a game" : games[game]}</h1>
           {mode === "join" ? (
             <span>Use your invitation code</span>
+          ) : game === GameType.Backgammon ? (
+            <span>2 players · Bear off all 15 checkers first</span>
           ) : game === GameType.FortyFives ? (
             <span>Kitty & draw · First to 120</span>
           ) : game === GameType.SevenSix ? (

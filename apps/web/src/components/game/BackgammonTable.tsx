@@ -1,0 +1,107 @@
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { GamePhase, type BoardAction, type VisibleGameState } from "@card-game/shared-types";
+import { useGameStore } from "@card-game/shared-store";
+import { useSocket } from "@/hooks/useSocket";
+import { useConnection } from "../ConnectionProvider";
+import { RulesModal } from "../RulesModal";
+import { Dialog } from "../Dialog";
+import { ChatPanel } from "./ChatPanel";
+
+function Dice({value,used}:{value:number;used:boolean}) {
+  const dots = ["","5","19","159","1379","13579","134679"][value];
+  return <span className="bg-die" data-used={used} aria-label={"Die "+value+(used?" used":"")}>
+    {Array.from(dots,n=><i key={n} style={{gridColumn:(Number(n)-1)%3+1,gridRow:Math.ceil(Number(n)/3)}}/>)}
+  </span>;
+}
+
+export function BackgammonTable({state:s,call}:{state:VisibleGameState;call:ReactNode}) {
+  const socket=useSocket(), router=useRouter(), connection=useConnection();
+  const error=useGameStore(v=>v.error);
+  const [rules,setRules]=useState(false), [chat,setChat]=useState(false);
+  const [pick,setPick]=useState<{from:number; revision:number} | null>(null);
+  const b=s.backgammon;
+  useEffect(()=>{if(s.nextGameId) router.replace("/game/"+s.nextGameId)},[s.nextGameId,router]);
+  if (!b) return <p>Setting up the board…</p>;
+  const me=s.mySeat, them=1-me, done=s.phase===GamePhase.GameOver;
+  const mine=!done && s.currentPlayerSeat===me && connection.connected;
+  const selected=b.bar[me] && mine && b.moves.length ? 25 : pick?.revision===b.revision?pick.from:null;
+  const voted=s.rematchSeats?.includes(me);
+  const color=(seat:number)=>seat?"Charcoal":"Ivory";
+  const address=(n:number)=>me===0?n:25-n;
+  const send=(kind:BoardAction["kind"],move?:BoardAction["move"])=>{
+    if (mine) socket.emit("game:board",{gameId:s.gameId,action:{kind,revision:b.revision,move}});
+  };
+  const options=b.moves.filter(m=>m.from===selected);
+  const out=options.find(m=>m.to===0);
+  const off=b.moves.some(m=>m.to===0);
+  const canFinish=mine && !!b.roll.length && !b.moves.length;
+  const lead=s.currentPlayerSeat;
+  const status=done ? (s.winnerSeat===me?"You win":s.players[them].displayName+" wins")+" · "+["","Single","Gammon","Backgammon"][Math.max(...s.scores)] :
+    !connection.connected?"Reconnecting…" : !s.players[them].isConnected && !s.players[them].isAI?"Waiting for opponent to reconnect" :
+    !mine?s.players[them].displayName+"’s turn" : !b.roll.length?"Your turn · Roll the dice" :
+    canFinish?(b.remaining.length?"No moves left":"All moves played") :
+    b.bar[me]?"Enter from the bar · Choose a point":selected!==null?"Choose a highlighted destination":"Choose a highlighted checker";
+  function player(seat:number) {
+    const pips=b!.points.reduce((total,count,i)=>total+Math.max(0,seat?-count:count)*(seat?25-i:i),25*b!.bar[seat]);
+    return <div className="bg-player" data-active={!done && lead===seat}>
+      <i className="bg-stone" data-color={seat}/>
+      <strong>{seat===me?"You":s.players[seat].displayName}</strong>
+      <small>{color(seat)}</small><span>{pips} pips</span><span>{b!.off[seat]}/15 off</span>
+    </div>;
+  }
+  function point(n:number) {
+    const id=address(n), count=b!.points[id], size=Math.abs(count);
+    const legal=mine && b!.moves.some(m=>m.from===id);
+    const target=options.find(m=>m.to===id);
+    const description=size?size+" "+color(count<0?1:0):"empty";
+    return <button key={id} className="bg-point" data-chosen={selected===id} data-target={!!target}
+      data-source={legal} disabled={!mine || (!target && !legal)}
+      aria-label={"Point "+n+", "+description+(target?", move here":"")}
+      onClick={()=>target?send("move",target):setPick(selected===id?null:{from:id,revision:b!.revision})}>
+      <small>{n}</small>
+      {Array.from({length:Math.min(size,5)},(_,j)=><i className="bg-stone" data-color={count<0?1:0} key={j}>
+        {j===4 && size>5?size:null}
+      </i>)}
+      {target && <b>{target.die}</b>}
+    </button>;
+  }
+  const dice=b.roll[0] && b.roll[0]===b.roll[1]?Array(4).fill(b.roll[0]):b.roll;
+  return <section className="bg-table table-main" aria-label="Backgammon">
+    <header><Link href="/?game=backgammon" aria-label="Leave table">‹ Games</Link>
+      <strong>Backgammon</strong><button onClick={()=>setRules(true)}>Rules</button>
+      <button onClick={()=>setChat(true)}>Chat</button>{call}</header>
+    <div data-video-slot="" />
+    <div className="bg-felt felt-table">
+      {player(them)}
+      <div className="bg-frame">
+        <div className="bg-half">{Array.from({length:12},(_,i)=>point(13+i))}</div>
+        <div className="bg-spine">
+          <span aria-label="Opponent on bar">{b.bar[them]||"◇"}</span>
+          <button aria-label="Enter from bar" disabled={!mine || !b.bar[me] || !b.moves.length}
+            data-chosen={selected===25} onClick={()=>setPick({from:25,revision:b.revision})}>{b.bar[me]||"◇"}</button>
+        </div>
+        <div className="bg-half bg-bottom">{Array.from({length:12},(_,i)=>point(12-i))}</div>
+      </div>
+      {player(me)}
+    </div>
+    <div className="bg-controls hand-panel">
+      <div className="bg-info" aria-live="polite"><strong>{status}</strong><small>{error || b.last}</small></div>
+      <div className="bg-actions">
+        {done ? <button className="bg-primary" onClick={()=>socket.emit("game:rematch",{gameId:s.gameId,ready:!voted})}>{voted?"Cancel rematch":"Play again"}</button> : <>
+          <div className="bg-dice">{dice.map((d,i)=><Dice key={i} value={d} used={dice.slice(0,i+1).filter(x=>x===d).length>b.remaining.filter(x=>x===d).length}/>)}</div>
+          {mine && b.canUndo && <button onClick={()=>{setPick(null);send("undo")}}>Undo</button>}
+          {mine && !b.roll.length && <button className="bg-primary" onClick={()=>send("roll")}>Roll dice</button>}
+          {mine && off && <button disabled={!out} className="bg-primary" onClick={()=>send("move",out)}>Bear off</button>}
+          {canFinish && <button className="bg-primary" onClick={()=>send("end")}>{b.remaining.length && !b.canUndo?"Pass":"End turn"}</button>}
+        </>}
+      </div>
+    </div>
+    <RulesModal gameType="backgammon" open={rules} onClose={()=>setRules(false)}/>
+    {chat && <Dialog open titleId="bg-chat" onClose={()=>setChat(false)}><section className="vc-sheet">
+      <h2 id="bg-chat">Table chat</h2><ChatPanel/><button onClick={()=>setChat(false)}>Back to game</button>
+    </section></Dialog>}
+  </section>;
+}

@@ -31,7 +31,10 @@ import {
   type TrickReview,
 } from "./GameStateStore.js";
 
+import { Backgammon } from "./Backgammon.js";
+
 type AnyEngine =
+  | Backgammon
   | HeartsEngine
   | SpadesEngine
   | FortyFivesEngine
@@ -136,6 +139,9 @@ export class GameService {
   private restoreFromData(data: SerializedGame): GameRoom {
     let engine: AnyEngine;
     switch (data.gameType) {
+      case GameType.Backgammon:
+        engine = new Backgammon(data.gameId);
+        break;
       case GameType.Hearts:
         engine = new HeartsEngine(data.gameId);
         break;
@@ -218,6 +224,9 @@ export class GameService {
 
     let engine: AnyEngine;
     switch (gameType) {
+      case GameType.Backgammon:
+        engine = new Backgammon(gameId,config);
+        break;
       case GameType.Hearts:
         engine = new HeartsEngine(gameId, config);
         break;
@@ -824,6 +833,15 @@ export class GameService {
 
     const state = room.engine.getState();
 
+    if (room.engine instanceof Backgammon) {
+      const seat = state.currentPlayerSeat;
+      const ai = room.aiPlayers.get(seat);
+      if (!ai || state.phase !== GamePhase.Playing || !(await this.pauseForAI(gameId,room,seat,580))) return;
+      room.engine.bot(ai.difficulty);
+      await this.persist(gameId);
+      await onStateChanged?.();
+      return;
+    }
     if (
       state.phase === GamePhase.Drawing &&
       room.engine instanceof FortyFivesEngine

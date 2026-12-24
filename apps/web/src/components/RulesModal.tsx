@@ -4,7 +4,7 @@ import { Dialog } from "./Dialog";
 
 interface RulesModalProps {
   classic?: boolean;
-  gameType: "hearts" | "spades" | "forty-fives" | "rummy" | "seven-six";
+  gameType: "hearts" | "spades" | "forty-fives" | "rummy" | "seven-six" | "backgammon";
   open: boolean;
   onClose: () => void;
 }
@@ -293,6 +293,25 @@ const RULES: Record<string, typeof HEARTS_RULES> = {
   hearts: HEARTS_RULES,
   spades: SPADES_RULES,
   "forty-fives": FORTY_FIVES_RULES,
+  backgammon: {
+    title: "Backgammon", overview: "Your checkers travel from 24 toward 1. The other player moves the opposite way.",
+    players: "2 players", deck: "30 checkers and 2 dice", goal: "Bear off all 15 checkers first.",
+    sections: [
+      {heading:"Roll and move", items:[
+        "Each side starts with one die. Ties reroll. The higher roll starts using both dice.",
+        "Tap a checker, then a highlighted destination. Each die is a separate move. Doubles give four moves.",
+        "Use as many dice as possible. If only one can be played, use the higher one when possible. Undo changes a move before you end the turn."
+      ]},
+      {heading:"Hits and blocks",items:[
+        "Two or more opposing checkers block a point. Land on one opposing checker to send it to the bar.",
+        "Enter from the bar before moving anything else. A 1 enters on 24, a 6 on 19. Pass if blocked."
+      ]},
+      {heading:"Bear off",items:[
+        "Get all your checkers to points 1–6. Select a checker and choose Bear off to remove it with an exact roll, or use a larger die on your farthest checker.",
+        "A win scores 1. If the opponent has none off, score 2 for a gammon, or 3 for a backgammon if they still have a checker on the bar or in your home. Each game stands alone without a doubling cube."
+      ]}
+    ]
+  },
   rummy: RUMMY_RULES,
   "seven-six": SEVEN_SIX_RULES,
 };
@@ -350,7 +369,7 @@ export function RulesModal({
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-[var(--text-muted)]">Deck:</span>
+              <span className="text-[var(--text-muted)]">{gameType === "backgammon" ? "Equipment" : "Deck"}:</span>
               <span className="text-[var(--text-primary)]">{rules.deck}</span>
             </div>
           </div>

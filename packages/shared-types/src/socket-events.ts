@@ -65,6 +65,7 @@ export interface ClientToServerEvents {
   }) => void;
   "game:join": (data: { gameId: string }) => void;
   "game:leave": (data: { gameId: string }) => void;
+  "game:board": (data: {gameId: string; action: import("./game.js").BoardAction}) => void;
   "game:play_card": (data: { gameId: string; card: Card }) => void;
   "game:bid": (data: { gameId: string; bid: number | "pass" }) => void;
   "game:deal_next": (data: { gameId: string; roundNumber: number }) => void;

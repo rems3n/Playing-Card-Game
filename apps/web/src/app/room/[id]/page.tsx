@@ -123,6 +123,7 @@ export default function WaitingRoom() {
         "seven-six": "Seven-Six",
         hearts: "Hearts",
         spades: "Spades",
+        backgammon: "Backgammon",
         rummy: "Rummy",
       } as Record<string, string>
     )[room?.gameType ?? ""] ?? "CardArena";

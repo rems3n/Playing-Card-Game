@@ -31,6 +31,7 @@ export interface Card {
 // ── Game types ──
 
 export enum GameType {
+  Backgammon = "backgammon",
   Hearts = "hearts",
   Spades = "spades",
   FortyFives = "forty-fives",
@@ -146,7 +147,25 @@ export interface GameState {
 }
 
 /** What a specific player can see (hides opponents' hands) */
+export interface BoardMove { from: number; to: number; die: number }
+export interface BoardAction {
+  revision: number;
+  kind: "roll" | "move" | "undo" | "end";
+  move?: BoardMove;
+}
+export interface BackgammonState {
+  points: number[];
+  bar: number[];
+  off: number[];
+  roll: number[];
+  remaining: number[];
+  moves: BoardMove[];
+  revision: number;
+  canUndo: boolean;
+  last: string;
+}
 export interface VisibleGameState {
+  backgammon?: BackgammonState;
   gameId: string;
   gameType: GameType;
   phase: GamePhase;
@@ -226,6 +245,7 @@ export enum PassDirection {
 // ── Game events (for event sourcing) ──
 
 export enum GameEventType {
+  BoardAction = "board_action",
   GameCreated = "game_created",
   PlayerJoined = "player_joined",
   DealStarted = "deal_started",

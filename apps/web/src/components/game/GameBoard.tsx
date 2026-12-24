@@ -13,6 +13,7 @@ import {
 import { useSocket } from "@/hooks/useSocket";
 import { useGameStore } from "@card-game/shared-store";
 import { useConnection } from "../ConnectionProvider";
+import { BackgammonTable } from "./BackgammonTable";
 import { SevenSixTable } from "./SevenSixTable";
 import { AuctionTable } from "./AuctionTable";
 import { BiddingPanel } from "./BiddingPanel";
@@ -229,6 +230,8 @@ function FamilyTable() {
     <MediaPanel media={media} currentPlayerSeat={state.currentPlayerSeat}
       open={callOpen} onOpenChange={setCallOpen} />
   ) : null;
+  if (state.gameType === GameType.Backgammon)
+    return <BackgammonTable key={state.gameId} state={state} call={call} />;
   if (state.gameType === GameType.SevenSix)
     return <SevenSixTable key={state.gameId} state={state} saved={saveStatus}
       call={call} toggleCall={() => setCallOpen(true)} />;

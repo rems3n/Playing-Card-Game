@@ -7,6 +7,11 @@ import { RulesModal } from "@/components/RulesModal";
 
 const GAMES = [
   {
+    type: "backgammon" as const, title: "Backgammon", tagline: "Race your checkers home",
+    players: "2 players", difficulty: "Strategy and dice", color: "var(--accent-green)", icon: "⚄",
+    summary: "Use both dice to move toward point 1. Hit lone checkers and make safe points with pairs. Bring all 15 home, then bear them off.",
+  },
+  {
     type: "forty-fives" as const,
     title: "Auction 45s",
     tagline: "Bid for trump, then take the tricks",
@@ -65,7 +70,7 @@ const GAMES = [
 
 export default function RulesPage() {
   const [activeGame, setActiveGame] = useState<
-    "seven-six" | "forty-fives" | "hearts" | "spades" | "rummy" | null
+    "seven-six" | "forty-fives" | "hearts" | "spades" | "rummy" | "backgammon" | null
   >(null);
 
   return (

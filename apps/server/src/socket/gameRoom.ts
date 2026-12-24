@@ -1,3 +1,4 @@
+import { Backgammon } from "../services/Backgammon.js";
 import { attachTableChat } from "./tableChat.js";
 import { v4 as uuidv4 } from "uuid";
 import { Server, Socket } from "socket.io";
@@ -39,6 +40,7 @@ const defaultInviteService = new InviteService(
 );
 
 const PLAYERS_PER_GAME: Record<string, number> = {
+  backgammon: 2,
   hearts: 4,
   spades: 4,
   "forty-fives": 4, // default; overridden by config.maxPlayers
@@ -694,7 +696,7 @@ export function setupGameHandlers(
       try {
         const active = await gameService.getRoom(gameId);
         if (
-          active?.gameType === GameType.FortyFives &&
+          (active?.gameType === GameType.FortyFives || active?.gameType === GameType.Backgammon) &&
           (active.replaceAfter?.[seatIndex] ?? 0) > Date.now()
         )
           throw Error("Give them 30 seconds to rejoin.");
@@ -814,6 +816,22 @@ export function setupGameHandlers(
     });
 
     // ── Play a card ──
+    socket.on("game:board", async (data) => {
+      try {
+        const {gameId,action} = data;
+        const room = await gameService.getRoom(gameId);
+        const seat = room?.socketSeats.get(socket.id);
+        if (!room || !(room.engine instanceof Backgammon) || seat === undefined ||
+            room.playerSockets.get(seat) !== socket.id) throw Error("Join this table first.");
+        room.engine.act(seat,action);
+        await gameService.saveRoom(gameId);
+        await broadcastStates(io,gameService,gameId);
+        await handleAITurns(io,gameService,gameId);
+      } catch (err) {
+        socket.emit("game:error",{code:"BOARD_FAILED",message:err instanceof Error ? err.message : "Move failed"});
+      }
+    });
+
     socket.on("game:play_card", async (data) => {
       try {
         const { gameId, card } = data;
@@ -1208,7 +1226,7 @@ export function setupGameHandlers(
           if (
             !old ||
             seat === undefined ||
-            (old.gameType !== GameType.FortyFives && old.gameType !== GameType.SevenSix) ||
+            (old.gameType !== GameType.FortyFives && old.gameType !== GameType.SevenSix && old.gameType !== GameType.Backgammon) ||
             old.engine.getState().phase !== GamePhase.GameOver ||
             typeof ready !== "boolean"
           )
