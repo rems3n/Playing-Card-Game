@@ -53,10 +53,12 @@ if p["ExpirationDate"] <= datetime.datetime.now(datetime.timezone.utc).replace(t
     sys.exit("Distribution profile has expired")
 if sys.argv[3].lower() not in [hashlib.sha1(cert).hexdigest() for cert in p["DeveloperCertificates"]]:
     sys.exit("Provisioning profile does not match signing certificate")
-print(str(uuid.UUID(p["UUID"])).upper())
+uuid.UUID(p["UUID"])
+print(p["UUID"])
 PY
 )
 profileName=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$temp/profile.plist")
+[[ "$profileName" =~ ^[A-Za-z0-9._\ -]+$ ]] || { echo 'Use a simple provisioning profile name'; exit 4; }
 profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 mkdir -p "$profiles"
 [[ ! -e "$profiles/$uuid.mobileprovision" ]] || exit 4
@@ -78,7 +80,7 @@ cat >"$temp/ExportOptions.plist" <<PLIST
 <key>teamID</key><string>$APPLE_TEAM_ID</string>
 <key>signingStyle</key><string>manual</string>
 <key>signingCertificate</key><string>$identity</string>
-<key>provisioningProfiles</key><dict><key>$bundle</key><string>$uuid</string></dict>
+<key>provisioningProfiles</key><dict><key>$bundle</key><string>$profileName</string></dict>
 <key>manageAppVersionAndBuildNumber</key><true/>
 <key>uploadSymbols</key><true/>
 </dict></plist>
