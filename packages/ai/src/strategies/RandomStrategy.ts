@@ -1,5 +1,5 @@
 import type { Card, VisibleGameState } from '@card-game/shared-types';
-import { AIDifficulty, Suit } from '@card-game/shared-types';
+import { AIDifficulty, GameType, Suit } from '@card-game/shared-types';
 import type { AIPlayer } from '../AIPlayer.js';
 
 export class RandomStrategy implements AIPlayer {
@@ -30,9 +30,15 @@ export class RandomStrategy implements AIPlayer {
   }
 
   chooseBid(state: VisibleGameState): number | 'pass' {
-    // A beginner guesses, but only among the bids the table allows. In 45s
-    // that includes passing (-1), which a guess lands on as readily as a bid.
-    const legal = state.legalBids ?? [];
+    let legal = state.legalBids ?? [];
+    // A random raise to 30 on a weak hand can keep both teams below zero.
+    // Beginners may try 20 with three of a suit, otherwise only 15 or pass.
+    if (state.gameType === GameType.FortyFives) {
+      const longSuit = state.myHand.some(card =>
+        state.myHand.filter(other => other.suit === card.suit).length >= 3);
+      const options = legal.filter(bid => bid <= (longSuit ? 20 : 15));
+      if (options.length) legal = options;
+    }
     if (legal.length) {
       const pick = legal[Math.floor(Math.random() * legal.length)];
       return pick < 0 ? 'pass' : pick;
@@ -44,6 +50,11 @@ export class RandomStrategy implements AIPlayer {
     const suits = (state.legalTrumpCalls ?? []).filter(
       (call): call is Suit => call !== 'pass',
     );
+    if (state.gameType === GameType.FortyFives) {
+      // Pick a suit from the actual hand. Longer suits are more likely.
+      const held = state.myHand.map(card => card.suit).filter(suit => suits.includes(suit));
+      if (held.length) return held[Math.floor(Math.random() * held.length)];
+    }
     return suits[Math.floor(Math.random() * suits.length)] ?? Suit.Hearts;
   }
 }

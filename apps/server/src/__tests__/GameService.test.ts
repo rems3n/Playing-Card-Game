@@ -22,12 +22,16 @@ function memoryStore() {
 }
 
 describe("GameService bot scheduler", () => {
-  it.each([GameType.FortyFives, GameType.SevenSix])(
-    "finishes an all-bot %s game across round and bidding boundaries",
-    async (gameType) => {
+  it.each([
+    { gameType: GameType.FortyFives, config: { targetScore: 45 } },
+    { gameType: GameType.FortyFives, config: { targetScore: 120 } },
+    { gameType: GameType.SevenSix, config: undefined },
+  ])(
+    "finishes an all-bot $gameType game with $config across round and bidding boundaries",
+    async ({ gameType, config }) => {
       const store = memoryStore();
       const service = new GameService(store, async () => {});
-      const id = service.createGame(gameType);
+      const id = service.createGame(gameType, config);
       await service.fillWithAI(id, AIDifficulty.Beginner);
       await service.startGame(id);
       const run = service.executeAITurns(id);

@@ -142,9 +142,7 @@ describe("every tier only ever bids and plays what is legal", () => {
     "%s finishes both games",
     (tier) => {
       vi.spyOn(Math, "random").mockImplementation(rng(99));
-      // A short target: four Beginners bidding at random fail as often as
-      // they succeed, and their scores can drift for hundreds of hands.
-      play(new FortyFivesEngine("legal-45", { maxPlayers: 4, targetScore: 15 }), bots([tier, tier, tier, tier]));
+      play(new FortyFivesEngine("legal-45", { maxPlayers: 4, targetScore: 45 }), bots([tier, tier, tier, tier]));
       vi.restoreAllMocks();
       vi.spyOn(Math, "random").mockImplementation(rng(98));
       play(new SevenSixEngine("legal-76", { maxPlayers: 3 }), bots([tier, tier, tier]));

@@ -80,6 +80,31 @@ describe('RandomStrategy', () => {
   });
 
   describe('chooseBid', () => {
+    it('passes on raises with a weak 45s hand and honors a forced 15', () => {
+      const state = makeState({
+        gameType: GameType.FortyFives, myHand: [
+          card(Suit.Hearts, Rank.Two), card(Suit.Hearts, Rank.Three),
+          card(Suit.Diamonds, Rank.Two), card(Suit.Clubs, Rank.Ten),
+          card(Suit.Spades, Rank.Nine),
+        ], legalMoves: [],
+      });
+      expect(ai.chooseBid({ ...state, legalBids: [-1, 20, 25, 30] })).toBe('pass');
+      expect(ai.chooseBid({ ...state, legalBids: [15] })).toBe(15);
+    });
+
+    it('can bid 20 with a long suit and calls a suit from its hand in 45s', () => {
+      const state = makeState({
+        gameType: GameType.FortyFives, myHand: [
+          card(Suit.Clubs, Rank.Five), card(Suit.Clubs, Rank.Jack),
+          card(Suit.Clubs, Rank.Two), card(Suit.Clubs, Rank.Ace),
+          card(Suit.Clubs, Rank.King),
+        ], legalMoves: [],
+      });
+      expect(ai.chooseBid({ ...state, legalBids: [20, 25, 30] })).toBe(20);
+      expect(ai.chooseBid({ ...state, legalBids: [-1, 30] })).toBe('pass');
+      expect(ai.chooseTrump({ ...state, legalTrumpCalls: [Suit.Spades, Suit.Clubs] })).toBe(Suit.Clubs);
+    });
+
     it('returns a number >= 1', () => {
       const hand = [card(Suit.Spades, Rank.Ace), card(Suit.Hearts, Rank.King)];
       const state = makeState({ gameType: GameType.Spades, myHand: hand, legalMoves: [] });
