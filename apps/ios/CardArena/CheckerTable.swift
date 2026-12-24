@@ -49,6 +49,12 @@ struct CheckerTable: View {
             group(6, width, height)
           }
         }.background(Color.pine).overlay(Rectangle().stroke(Color.brown, lineWidth: 3))
+          .overlay {
+            if board.roll.count == 2 {
+              TableThrow(values: board.roll, opponent: game.currentPlayerSeat != seat)
+                .id(game.trickNumber).allowsHitTesting(false).accessibilityHidden(true)
+            }
+          }
         player(seat)
       }
       controls.frame(width: wide ? 164 : nil)
@@ -140,6 +146,92 @@ struct CheckerTable: View {
           }
         }.buttonStyle(.borderedProminent).tint(Color.honey).foregroundStyle(Color.pine)
           .font(.subheadline.bold()).frame(minHeight: 40)
+      }
+    }
+  }
+}
+
+
+private struct TableThrow: View {
+  let values: [Int]
+  let opponent: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @State private var start: Date?
+  var body: some View {
+    ZStack {
+      Color.clear
+      if let start {
+        TimelineView(.animation(minimumInterval: 1.0 / 60)) { tick in
+          let elapsed = max(0, tick.date.timeIntervalSince(start))
+          Canvas { context, size in
+            context.opacity = min(1, max(0, (1.55 - elapsed) / 0.25))
+            for index in 0...1 {
+              let t = reduced ? 1 : min(1, max(0, (elapsed - Double(index) * 0.045) / (index == 0 ? 0.71 : 0.78)))
+              draw(&context, size, t, index)
+            }
+          }
+        }
+      }
+    }.task {
+      start = Date()
+      try? await Task.sleep(for: .milliseconds(1560))
+      if !Task.isCancelled { start = nil }
+    }
+  }
+
+  // Project each visible cube face and its pips through the same rotation.
+  private func draw(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ index: Int) {
+    let edge = max(25.0, min(48.0, Double(size.width)*0.09, Double(size.height)*0.12))
+    let direction = opponent ? -1.0 : 1.0
+    let travel = (1-t)*(1-t)
+    let x = Double(size.width) * (0.5 + direction * (0.23 - 0.54*travel)) + (index == 0 ? -0.7 : 0.7)*edge
+    let y = Double(size.height) * (0.5 + direction * 0.32*travel) + (index == 0 ? -0.15 : 0.15)*edge
+    let bounce = abs(sin(t * 3 * .pi)) * (1-t) * edge * 0.85
+    let shadow = CGRect(x:x-edge*0.54, y:y-edge*0.35, width:edge*1.08, height:edge*0.9)
+    ctx.fill(Path(ellipseIn:shadow),with:.color(.black.opacity(0.30 / (1+bounce/10))))
+    let rx = travel * (index == 0 ? -10 : 8)
+    let ry = travel * (index == 0 ? 8 : -10)
+    let rz = (index == 0 ? -0.16 : 0.21) + 2*travel
+    typealias Vector = SIMD3<Double>
+    func rotate(_ v: Vector) -> Vector {
+      let a = v.y*cos(rx)-v.z*sin(rx), b = v.y*sin(rx)+v.z*cos(rx)
+      let c = v.x*cos(ry)+b*sin(ry)
+      return Vector(c*cos(rz)-a*sin(rz), c*sin(rz)+a*cos(rz), b*cos(ry)-v.x*sin(ry))
+    }
+    let front = values[index]
+    let side = [0,2,6,2,2,1,5][front]
+    let top = [0,3,3,6,1,3,3][front]
+    let axes = [rotate(Vector(0,0,1)),rotate(Vector(1,0,0)),rotate(Vector(0,1,0))]
+    for k in 0..<3 {
+      let normal = axes[k]
+      let center = normal * (normal.z > 0 ? 0.5 : -0.5)
+      let u = axes[(k+1)%3], v = axes[(k+2)%3]
+      let number = [front,side,top][k]
+      let value = normal.z > 0 ? number : 7-number
+      func project(_ a: Double, _ b: Double) -> CGPoint {
+        let p = center + u*a + v*b
+        let scale = edge * (1 + bounce/200)
+        return CGPoint(x:x+p.x*scale, y:y-bounce+p.y*scale)
+      }
+      var face = Path()
+      face.move(to:project(-0.5,-0.5))
+      face.addLine(to:project(0.5,-0.5))
+      face.addLine(to:project(0.5,0.5))
+      face.addLine(to:project(-0.5,0.5))
+      face.closeSubpath()
+      let light = 0.72+abs(normal.z)*0.28
+      ctx.fill(face,with:.color(Color(red:light,green:light*0.96,blue:light*0.83)))
+      ctx.stroke(face,with:.color(.brown.opacity(0.6)),lineWidth:0.6)
+      let dots = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]]
+      for dot in dots[value] {
+        var pip = Path()
+        for step in 0...12 {
+          let angle = Double(step)*Double.pi/6
+          let a = Double(dot%3-1)*0.29 + cos(angle)*0.09
+          let b = Double(dot/3-1)*0.29 + sin(angle)*0.09
+          if step == 0 { pip.move(to:project(a,b)) } else { pip.addLine(to:project(a,b)) }
+        }
+        ctx.fill(pip,with:.color(Color.pine))
       }
     }
   }
