@@ -49,7 +49,7 @@ struct VideoFelt<Content: View>: View {
             let slot = CGRect(x: start + CGFloat(item.offset) * step + 2, y: 0,
                               width: step - 4, height: height)
             VideoFace(person: item.element, local: item.element === room.localParticipant,
-                      area: CGSize(width: box.size.width, height: choosing && call.placements[id]?.size != .maximum ? height : box.size.height),
+                      area: CGSize(width: max(0, available), height: choosing && call.placements[id]?.size != .maximum ? height : box.size.height),
                       slot: slot, placement: Binding(
                         get: { call.placements[id] ?? VideoPlacement() },
                         set: { call.placements[id] = $0 }),
@@ -85,6 +85,8 @@ private struct VideoFace: View {
   @Binding var placement: VideoPlacement
   let focus: () -> Void
   @GestureState private var translation = CGSize.zero
+  @GestureState private var resizing = false
+  @State private var resizeStart: CGRect?
   @State private var options = false
 
   var body: some View {
@@ -102,8 +104,10 @@ private struct VideoFace: View {
       HStack(spacing: 3) {
         Text(name).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.8)
         Spacer(minLength: 0)
+        if !mini && !full { Color.clear.frame(width: 16, height: 16) } else {
         Image(systemName: mini ? "plus" : full ? "arrow.down.right.and.arrow.up.left" : "ellipsis")
           .font(.caption.bold())
+        }
       }.padding(.horizontal, 7).frame(minHeight: mini ? 44 : 23)
         .background(.black.opacity(0.68))
     }
@@ -121,6 +125,24 @@ private struct VideoFace: View {
       .onEnded { value in
         if !full { placement.move(value.translation, in: area, slot: slot) }
       })
+    .overlay(alignment: .bottomTrailing) {
+      if !mini && !full {
+        Image(systemName: "arrow.up.left.and.arrow.down.right")
+          .font(.system(size: 14, weight: .bold))
+          .foregroundStyle(.white)
+          .padding(6)
+          .frame(width: 44, height: 44, alignment: .bottomTrailing)
+          .contentShape(Rectangle())
+          .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+            .updating($resizing) { _, active, _ in active = true }
+            .onChanged { value in
+              if resizeStart == nil { resizeStart = frame; focus() }
+              placement = placement.resized(from: resizeStart ?? frame, by: value.translation, in: area)
+            })
+          .onTapGesture { focus(); options = true }
+      }
+    }
+    .onChange(of: resizing) { _, active in if !active { resizeStart = nil } }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(name) video")
     .accessibilityAddTraits(.isButton)
@@ -128,16 +150,16 @@ private struct VideoFace: View {
     .accessibilityHint("Choose size or placement")
     .confirmationDialog("\(name) · Video on your screen", isPresented: $options, titleVisibility: .visible) {
       Button("Minimize") { placement.size = .minimized }
-      Button("Small") { placement.size = .small }
-      Button("Regular") { placement.size = .regular }
-      Button("Large") { placement.size = .large }
+      Button("Small") { placement.custom = nil; placement.size = .small }
+      Button("Regular") { placement.custom = nil; placement.size = .regular }
+      Button("Large") { placement.custom = nil; placement.size = .large }
       Button("Maximize") { placement.size = .maximum }
       Button("Move left") { placement.location = CGPoint(x: 0, y: 0) }
       Button("Move right") { placement.location = CGPoint(x: 1, y: 0) }
       Button("Return to row") { placement = VideoPlacement() }
       Button("Cancel", role: .cancel) {}
     } message: {
-      Text("Drag to move. Tap a minimized or maximized video to restore it. Minimizing keeps the camera on.")
+      Text("Drag the corner to resize or the video to move. Tap a minimized or maximized video to restore it. Minimizing keeps the camera on.")
     }
     .position(x: frame.midX, y: frame.midY)
   }

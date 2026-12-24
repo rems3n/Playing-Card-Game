@@ -57,6 +57,15 @@ extension ModelTests {
 }
 
 final class VideoPlacementTests: XCTestCase {
+  func testResizeKeepsOriginAndClampsToFelt() {
+    let slot = CGRect(x: 64, y: 0, width: 120, height: 80)
+    let area = CGSize(width: 320, height: 240)
+    let tile = VideoPlacement().resized(from: slot, by: CGSize(width: 40, height: -10), in: area)
+    XCTAssertEqual(tile.rect(in: area, slot: slot), CGRect(x: 64, y: 0, width: 160, height: 70))
+    let huge = tile.resized(from: slot, by: CGSize(width: 500, height: 500), in: area)
+    XCTAssertEqual(huge.rect(in: area, slot: slot), CGRect(origin: .zero, size: area))
+  }
+
   func testDragAndRotationKeepTileOutOfHand() {
     let slot = CGRect(x: 100, y: 0, width: 90, height: 86)
     var tile = VideoPlacement()
