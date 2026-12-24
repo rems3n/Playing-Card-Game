@@ -23,7 +23,9 @@ final class ModelTests: XCTestCase {
     XCTAssertEqual(Game.auction.seats, [2, 4, 6])
     XCTAssertEqual(Game.seven.seats.last, 7)
     XCTAssertEqual(Game.auction.goal, 120)
-    XCTAssertEqual(Game.allCases.count, 5)
+    XCTAssertEqual(Game.allCases.count, 6)
+    XCTAssertEqual(Game.backgammon.seats, [2])
+    XCTAssertEqual(Game.backgammon.goal, 1)
     XCTAssertEqual(Card(suit: .hearts, rank: 14).spoken, "Ace of Hearts")
   }
 }

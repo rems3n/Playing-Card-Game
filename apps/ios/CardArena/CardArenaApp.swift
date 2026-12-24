@@ -142,10 +142,12 @@ struct Home: View {
             Text(mode == 1 ? "Use a link or table code" : game.tagline).font(.subheadline)
           }.frame(maxWidth: .infinity, alignment: .leading)
           ZStack {
+            if game == .backgammon { Image(systemName: "dice.fill").font(.largeTitle) } else {
             Face(card: Card(suit: .hearts, rank: 14)).rotationEffect(.degrees(-17)).offset(
               x: -24, y: 3)
             Face(card: Card(suit: .spades, rank: game == .auction ? 5 : 7)).rotationEffect(
               .degrees(9))
+            }
           }.frame(width: 54, height: 86).padding(.leading, 18).accessibilityHidden(true)
         }.padding(20).foregroundStyle(.white).background(
           LinearGradient(
@@ -194,6 +196,7 @@ struct Home: View {
             Picker("Game", selection: $game) {
               Text("Auction 45s").tag(Game.auction)
               Text("Seven-Six").tag(Game.seven)
+              Text("Backgammon").tag(Game.backgammon)
             }.pickerStyle(.segmented)
             Stepper(
               value: Binding(
@@ -246,7 +249,7 @@ struct Home: View {
         }
       }.frame(maxWidth: 540).padding().disabled(arena.connecting)
     }.scrollDismissesKeyboard(.immediately)
-      .onChange(of: game) { _, value in if !value.seats.contains(seats) { seats = 4 } }
+      .onChange(of: game) { _, value in if !value.seats.contains(seats) { seats = value.seats.contains(4) ? 4 : 2 } }
       .onChange(of: arena.openLink, initial: true) { _, active in
         if active {
           mode = 1

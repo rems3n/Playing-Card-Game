@@ -7,7 +7,7 @@ struct TableInvite: View {
     VStack(alignment: .leading) {
       Text(invite.from.displayName + " invited you to " + invite.gameType.name).bold()
       HStack {
-        if [.seven, .auction].contains(invite.gameType) {
+        if [.seven, .auction, .backgammon].contains(invite.gameType) {
           Button("Join") { arena.launch(.join(invite.roomId)) }.buttonStyle(.borderedProminent)
         } else if let url = URL(string: Site.web + "/room/" + invite.roomId) {
           Link("Join in Safari", destination: url)
@@ -78,6 +78,7 @@ struct FriendsScreen: View {
             Picker("Game", selection: $game) {
               Text("Auction 45s").tag(Game.auction)
               Text("Seven-Six").tag(Game.seven)
+              Text("Backgammon").tag(Game.backgammon)
             }.pickerStyle(.segmented)
             if arena.friends.friends.isEmpty {
               Text("Accepted friends will appear here.").foregroundStyle(.secondary)
@@ -250,7 +251,7 @@ struct AccountScreen: View {
       }
       Section("Display") { Toggle("Larger text", isOn: $large) }
       Section("How to play") {
-        ForEach([Game.auction, .seven]) { game in NavigationLink(game.name) { RuleBook(game: game) }
+        ForEach([Game.auction, .seven, .backgammon]) { game in NavigationLink(game.name) { RuleBook(game: game) }
         }
       }
     }.navigationTitle(arena.signedIn ? "Profile" : "Account")
@@ -300,7 +301,9 @@ struct RuleBook: View {
   let game: Game
   var body: some View {
     List {
-      if game == .auction {
+      if game == .backgammon {
+        CheckerSections()
+      } else if game == .auction {
         Section("First to 120") {
           Text(
             "Play head-to-head or with partners across the table. Six players form three pairs in seats 1 and 4, 2 and 5, 3 and 6. Each trick is worth 5 points. Whoever plays the highest trump of the hand earns 5 more."

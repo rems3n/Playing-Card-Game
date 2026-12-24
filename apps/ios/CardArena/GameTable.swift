@@ -11,6 +11,7 @@ struct GameTable: View {
   @State private var sheet: Panel?
   @State private var showLeave = false
   @State private var substitute: Player?
+  @State private var checker: Int?
   @State private var selected: Card?
   @State private var previous: Trick?
   @State private var received = Date()
@@ -34,10 +35,14 @@ struct GameTable: View {
             ForEach(game.players.filter { !$0.isAI && !$0.isConnected && $0.id != game.mySeat }) {
               p in disconnected(p)
             }
-            info(wide: wide)
+            if game.gameType != .backgammon { info(wide: wide) }
           }
           if game.ended {
             results
+          } else if let board = game.backgammon {
+            VideoFelt(call: call, room: call.room, compact: wide || height < 700,
+                      content: CheckerTable(game: game, board: board, wide: wide, choice: $checker))
+              .frame(height: max(wide ? 248 : 410, height - 69))
           } else {
             let layout =
               wide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 5))
@@ -122,9 +127,11 @@ struct GameTable: View {
           .white.opacity(0.11), in: Circle())
       }.accessibilityLabel("Table menu")
       Button {
-        sheet = .scores
+        sheet = game.gameType == .backgammon ? .rules : .scores
       } label: {
-        if game.is45 {
+        if game.gameType == .backgammon {
+          Text("Backgammon · Rules").font(.headline).frame(maxWidth: .infinity)
+        } else if game.is45 {
           HStack(spacing: game.teamCount == 3 ? 7 : 12) {
             ForEach(game.sides, id: \.self) { team in
               side(team, game.sideName(team))
@@ -285,7 +292,10 @@ struct GameTable: View {
       Spacer(minLength: 8)
       Text(resultTitle).font(.system(.title, design: .serif).bold()).multilineTextAlignment(.center)
         .foregroundStyle(Color.honey)
-      if game.is45, let i = game.declarerSeat {
+      if game.gameType == .backgammon {
+        let points = game.scores.max() ?? 1
+        Text(points == 3 ? "Backgammon · 3 points" : points == 2 ? "Gammon · 2 points" : "Single · 1 point")
+      } else if game.is45, let i = game.declarerSeat {
         Text("\(game.name(i)) bid \(game.contract ?? 0) · Took \(game.teamPoints(game.team(i)))").bold()
         HStack {
           ForEach(game.sides, id: \.self) { side in
@@ -345,7 +355,7 @@ struct GameTable: View {
           if arena.callEnabled {
             Button(call.active ? "Video and audio controls" : "Join a video or audio call") { sheet = .call }
           }
-          Button("Scores by player") { sheet = .scores }
+          if game.gameType != .backgammon { Button("Scores by player") { sheet = .scores } }
           if let last = game.lastTrick {
             Button("Last trick") {
               previous = last
@@ -353,7 +363,7 @@ struct GameTable: View {
             }
           }
           Button("How to play") { sheet = .rules }
-          if !game.over { autoDeal }
+          if !game.over && game.gameType != .backgammon { autoDeal }
         }
         Section("On this iPhone") {
           Toggle("Larger text", isOn: $large)

@@ -3,7 +3,7 @@ import Foundation
 enum Game: String, CaseIterable, Codable, Identifiable {
   case auction = "forty-fives"
   case seven = "seven-six"
-  case hearts, spades, rummy
+  case hearts, spades, rummy, backgammon
   var id: String { rawValue }
   var name: String {
     switch self {
@@ -14,6 +14,7 @@ enum Game: String, CaseIterable, Codable, Identifiable {
   }
   var seats: [Int] {
     switch self {
+    case .backgammon: return [2]
     case .auction: return [2, 4, 6]
     case .seven: return Array(2...7)
     case .rummy: return Array(2...6)
@@ -22,6 +23,7 @@ enum Game: String, CaseIterable, Codable, Identifiable {
   }
   var goal: Int {
     switch self {
+    case .backgammon: return 1
     case .auction: return 120
     case .seven: return 0
     case .spades: return 500
@@ -35,6 +37,7 @@ enum Game: String, CaseIterable, Codable, Identifiable {
     case .hearts: return "Avoid hearts and the queen of spades"
     case .spades: return "Partner up · First to 500"
     case .rummy: return "Build sets and runs"
+    case .backgammon: return "Race all 15 checkers home"
     }
   }
   var teams: Bool { self == .auction || self == .spades }
@@ -89,7 +92,18 @@ enum AuctionTeams {
   static func letter(_ team: Int) -> String { ["A", "B", "C"][team] }
 }
 
+struct CheckerMove: Decodable {
+  let from, to, die: Int
+}
+struct CheckerBoard: Decodable {
+  let points, bar, off, roll, remaining: [Int]
+  let moves: [CheckerMove]
+  let revision: Int
+  let canUndo: Bool
+  let last: String
+}
 struct Match: Decodable {
+  let backgammon: CheckerBoard?
   let config: TableConfig?
   let gameId: String, gameType: Game, phase: String, players: [Player], mySeat: Int
   let myHand: [Card], legalMoves: [Card], currentTrick: [Play], currentPlayerSeat: Int
@@ -121,7 +135,7 @@ struct Match: Decodable {
       .map(String.init).joined(separator: "/")
     return [
       gameId, phase, position, rummyPhase ?? "", String(mine), String(voted),
-      String(declarerSeat ?? -1),
+      String(declarerSeat ?? -1), String(backgammon?.revision ?? -1),
     ].joined(separator: ":")
   }
   func name(_ i: Int) -> String { i == mySeat ? "You" : players[safe: i]?.displayName ?? "Player" }
@@ -155,6 +169,7 @@ struct Match: Decodable {
   var cardsOnTable: [Play] { review ? (lastTrick?.cards ?? currentTrick) : currentTrick }
   var valid: Bool {
     players.indices.contains(mySeat) && gameType.seats.contains(players.count)
+      && (gameType != .backgammon || (backgammon?.points.count == 25 && backgammon?.off.count == 2 && backgammon?.bar.count == 2))
       && players.enumerated().allSatisfy { $0.offset == $0.element.id }
   }
 }
