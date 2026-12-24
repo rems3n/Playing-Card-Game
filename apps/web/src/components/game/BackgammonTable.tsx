@@ -124,8 +124,8 @@ export function BackgammonTable({state:s,call}:{state:VisibleGameState;call:Reac
       </div>
     </div>
     <RulesModal gameType="backgammon" open={rules} onClose={()=>setRules(false)}/>
-    {chat && <Dialog open titleId="bg-chat" onClose={()=>setChat(false)}><section className="vc-sheet">
+    <Dialog open={chat} titleId="bg-chat" onClose={()=>setChat(false)}><section className="vc-sheet bg-chat">
       <h2 id="bg-chat">Table chat</h2><ChatPanel/><button onClick={()=>setChat(false)}>Back to game</button>
-    </section></Dialog>}
+    </section></Dialog>
   </section>;
 }

@@ -97,3 +97,13 @@ mock the app.
 iOS Safari and Android Chrome, covering safe-area insets, browser chrome
 appearing and collapsing on scroll, keyboard behaviour, portrait/landscape
 transitions, and how card selection actually feels under a thumb.
+
+## Backgammon on touch screens
+
+Run `node qa/backgammon.mjs` from apps/web with the local stack running.
+Use `BROWSER=webkit` for WebKit. The default is Chromium. Set `BASE_URL`
+to point at a different test server. Both simulated players use touch.
+The test checks game selection, private invites, rules, chat received
+while closed, nine portrait and landscape sizes, moves, undo and rolling.
+It plays four turns by default. Set `TURNS=200` for a longer run that
+also requests a rematch if the game ends within the turn limit.

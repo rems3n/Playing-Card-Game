@@ -8,7 +8,7 @@ type Size = "Minimize" | "Small" | "Regular" | "Large" | "Maximize";
 type Position = { x: number; y: number };
 type Placement = { size?: Size; custom?: { width: number; height: number }; position?: Position };
 export type VideoLayout = Record<string, Placement>;
-type Area = { width: number; height: number; row: number; focusWidth?: number; focusHeight?: number };
+type Area = { width: number; height: number; row: number; focusWidth?: number; focusLeft?: number; rowWidth?: number; rowLeft?: number; origin?: number; shelfTop?: number };
 const clamp = (value: number, limit: number) => Math.max(0, Math.min(value, limit));
 
 export function Feed({ person, attach }: { person: MediaParticipant; attach: MediaController["attachVideo"] }) {
@@ -25,9 +25,9 @@ export function Feed({ person, attach }: { person: MediaParticipant; attach: Med
 export function videoRect(area: Area, slot: { left: number; width: number }, placement: Placement) {
   const [w, h] = {
     Minimize: [Math.min(106, slot.width), 44], Small: [Math.min(80, slot.width), 56],
-    Regular: [slot.width, area.row], Large: [204, 150], Maximize: [area.focusWidth ?? area.width, area.focusHeight ?? area.height],
+    Regular: [slot.width, area.row], Large: [204, 150], Maximize: [area.focusWidth ?? area.width, area.height],
   }[placement.size ?? "Regular"];
-  if (placement.size === "Maximize") return { width: w, height: h, left: 0, top: 0 };
+  if (placement.size === "Maximize") return { width: w, height: h, left: area.focusLeft ?? 0, top: 0 };
   const custom = placement.size === "Minimize" ? undefined : placement.custom;
   const width = Math.min(custom?.width ?? w, area.width);
   const height = Math.min(custom?.height ?? h, area.height);
@@ -71,7 +71,7 @@ function WindowTile({ person, area, slot, placement, update, focus, front, attac
   return <>
     <button type="button" aria-haspopup="dialog" data-size={placement.size ?? (placement.custom ? "Custom" : "Regular")}
       className={"vc-tile" + (person.speaking ? " vc-speaking" : "")}
-      style={{ ...frame, zIndex: front ? 4 : 1 }}
+      style={{ ...frame, top: frame.top + (area.shelfTop ?? 0), left: frame.left + (area.origin ?? 0), zIndex: front ? 4 : 1 }}
       aria-label={name + " video, " + (mini || full ? "restore" : "move or resize")}
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return;
@@ -160,13 +160,24 @@ export function VideoDock({ media, layout, change }: {
       const r = shelf.getBoundingClientRect();
       const box = body?.getBoundingClientRect();
       const cards = hand?.getBoundingClientRect();
-      // Manual resizing uses the felt during every phase, including bidding.
-      // In landscape the hand limits horizontal travel instead of height.
+      // Keep the initial slots and Maximize over the table. Drag and resize
+      // use the whole safe window width, even outside a clipped table.
+      const styles = getComputedStyle(shelf);
+      const origin = parseFloat(styles.getPropertyValue("--vc-left")) || 0;
+      const right = parseFloat(styles.getPropertyValue("--vc-right")) || 0;
+      const width = (document.documentElement.clientWidth || window.innerWidth) - origin - right;
+      // On short screens the Backgammon row is above the controls,
+      // alongside the board. Keep the full board available for movement.
+      const besideBoard = !!box && box.width > 0 && box.right <= r.left;
       const sideBySide = !!cards && !!box && cards.left > r.left + r.width / 3;
-      const bottom = sideBySide ? box.bottom : Math.min(cards?.top ?? Infinity, box?.bottom ?? r.bottom);
+      const bottom = sideBySide || besideBoard ? box.bottom : Math.min(cards?.top ?? Infinity, box?.bottom ?? r.bottom);
       const focusHeight = Math.max(r.height, Math.min(bottom, window.innerHeight) - r.top - 5);
       setArea({
-        width: sideBySide ? Math.min(r.width, cards.left - r.left - 6) : r.width,
+        origin, width, shelfTop: r.top,
+        rowLeft: r.left - origin,
+        rowWidth: sideBySide ? Math.min(r.width, cards.left - r.left - 6) : r.width,
+        focusLeft: (besideBoard ? box.left : r.left) - origin,
+        focusWidth: besideBoard ? box.width : undefined,
         row: r.height, height: focusHeight,
       });
     };
@@ -177,19 +188,21 @@ export function VideoDock({ media, layout, change }: {
     const game = shelf.closest("[data-phase]");
     if (game) watch.observe(game, { attributes: true, attributeFilter: ["data-phase"] });
     window.addEventListener("resize", measure);
-    return () => { observer?.disconnect(); watch.disconnect(); window.removeEventListener("resize", measure); };
+    window.addEventListener("scroll", measure, { passive: true });
+    return () => { observer?.disconnect(); watch.disconnect(); window.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
   }, [ids]);
   if (!cameras.length) return null;
-  const paging = cameras.length * 90 > area.width;
-  const width = Math.max(0, area.width - (paging ? 50 : 0));
+  const shelfWidth = area.rowWidth ?? 0;
+  const paging = cameras.length * 90 > shelfWidth;
+  const width = Math.max(0, shelfWidth - (paging ? 50 : 0));
   const capacity = Math.max(1, Math.floor(width / 90));
   const pages = Math.ceil(cameras.length / capacity);
   const index = Math.min(page, pages - 1);
   const group = cameras.slice(index * capacity, (index + 1) * capacity);
   const step = Math.min(148, Math.max(90, area.row * 1.55), width / group.length);
-  const start = (width - group.length * step) / 2;
+  const start = (area.rowLeft ?? 0) + (width - group.length * step) / 2;
   return <div className="vc-row" ref={row} role="group" aria-label="Table videos">
-    {area.width > 0 && group.map((p, i) => <WindowTile key={p.identity} person={p} area={{ ...area, width }}
+    {width > 0 && group.map((p, i) => <WindowTile key={p.identity} person={p} area={{ ...area, focusWidth: area.focusWidth ?? width }}
       slot={{ left: start + step * i + 2, width: step - 4 }} placement={layout[p.identity] ?? {}}
       update={next => change(p.identity, next)} focus={() => setFront(p.identity)}
       front={front === p.identity} attach={media.attachVideo} />)}

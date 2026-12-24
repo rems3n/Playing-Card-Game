@@ -244,7 +244,7 @@ describe("the table call", () => {
       </div>;
     }
     const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
-      return new DOMRect(0, ["ca-dock","hand-panel"].includes(this.className) ? 350 : 0, 350, ["ca-body","felt-table"].includes(this.className) ? 500 : 68);
+      return new DOMRect(250, ["ca-dock","hand-panel"].includes(this.className) ? 350 : 0, 350, ["ca-body","felt-table"].includes(this.className) ? 500 : 68);
     });
     try {
       render(<Table />);
@@ -258,6 +258,17 @@ describe("the table call", () => {
       expect(document.querySelectorAll(".vc-row video")).toHaveLength(2);
       expect(document.querySelector("video.vc-self")).toBeTruthy();
       await press(/You video, move/);
+      await press("Move right");
+      const self = () => document.querySelector<HTMLButtonElement>(".vc-tile:has(.vc-self)")!.style;
+      expect(parseFloat(self().left) + parseFloat(self().width)).toBeCloseTo(window.innerWidth);
+      await press(/You video, move/);
+      await press("Move left");
+      expect(self().left).toBe("0px");
+      await press(/You video, move/);
+      await press("Return to row");
+      expect(parseFloat(self().left)).toBeGreaterThan(250);
+      expect(parseFloat(self().left) + parseFloat(self().width)).toBeLessThan(600);
+      await press(/You video, move/);
       await press("Minimize");
       expect(document.querySelectorAll(".vc-row video")).toHaveLength(1);
       await press("You video, restore");
@@ -266,7 +277,8 @@ describe("the table call", () => {
       expect(document.querySelector<HTMLButtonElement>('[data-size="Large"]')?.style.height).toBe("150px");
       await press(/Player 1 video, move/);
       await press("Maximize");
-      expect(document.querySelector<HTMLButtonElement>('[data-size="Maximize"]')?.style.height).toBe("345px");
+      const max = document.querySelector<HTMLButtonElement>('[data-size="Maximize"]')!.style;
+      expect([max.left, max.width, max.height]).toEqual(["250px", "350px", "345px"]);
       await press(/Video and audio call/);
       await press("Hide table videos");
       await press("Back to table");

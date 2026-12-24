@@ -1,4 +1,4 @@
-/* The shelf is part of the table. Only its videos can move over the felt. */
+/* The shelf reserves table space. Fixed videos can travel into the window margins. */
 [data-video-slot] { flex: none; min-width: 0 }
 [data-video-slot]:empty { display: none }
 .vc-trigger, .ca-table > header > button.vc-trigger {
@@ -10,14 +10,17 @@
 button.vc-trigger[data-live=true], .ca-table > header > button.vc-trigger[data-live=true] {
   color: #11392f; background: #ffda82;
 }
-.vc-row { position: relative; height: clamp(60px, 10dvh, 104px); margin-block: 3px; }
+.vc-row {
+  --vc-left: env(safe-area-inset-left, 0px);
+  --vc-right: env(safe-area-inset-right, 0px);
+  position: relative; height: clamp(60px, 10dvh, 104px); margin-block: 3px; }
 .vc-row button.vc-tile, .vc-row button.vc-next {
   position: absolute; display: flex; align-items: center; justify-content: center;
   border: 1px solid #ffffff70; color: white; background: #062622;
   border-radius: 12px; overflow: hidden; box-shadow: 0 3px 8px #041e1950;
   padding: 0; font: 600 14px/1.2 system-ui; min-width: 0;
 }
-.vc-row button.vc-tile { cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none }
+.vc-row button.vc-tile { position: fixed; cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none }
 .vc-row button.vc-tile:active { cursor: grabbing }
 .vc-row button.vc-speaking { border: 2px solid #ffda82 }
 .vc-row button.vc-next { right: 0; top: 0; height: 100%; width: 44px; z-index: 5; font-size: 26px; flex-direction: column }

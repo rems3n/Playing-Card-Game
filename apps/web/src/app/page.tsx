@@ -1,4 +1,5 @@
 "use client";
+import { BackgammonArt } from "@/components/BackgammonArt";
 import { useEffect, useState } from "react";
 import { Invitations } from "@/components/lobby/FriendsList";
 import { getPlayerSession } from "@/lib/game-session";
@@ -168,14 +169,14 @@ export default function Home() {
   return (
     <div className="club">
       <section className="ca-art">
-        <div className="ca-fan" aria-hidden>
-          {(game === GameType.Backgammon ? ["⚂","⚅","⚄"] : ["A♥", "J♠", "5♠"]).map((v) => (
+        {game === GameType.Backgammon ? <BackgammonArt /> : <div className="ca-fan" aria-hidden>
+          {["A♥", "J♠", "5♠"].map((v) => (
             <span key={v}>
               {v}
               <b>{v[1]}</b>
             </span>
           ))}
-        </div>
+        </div>}
         <div>
           <p>CARD ARENA</p>
           <h1>{mode === "join" ? "Join a game" : games[game]}</h1>
