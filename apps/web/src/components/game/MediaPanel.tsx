@@ -101,7 +101,7 @@ export function MediaPanel({
     onOpenChange(false);
   };
   useEffect(() => {
-    setSlot(trigger.current?.closest(".ca-table, .game-page")?.querySelector<HTMLElement>("[data-video-slot]") ?? null);
+    setSlot(trigger.current?.closest(".ca-table, .game-page, .bg-table")?.querySelector<HTMLElement>("[data-video-slot]") ?? null);
   }, [inCall]);
   useEffect(() => {
     if (inCall) return;

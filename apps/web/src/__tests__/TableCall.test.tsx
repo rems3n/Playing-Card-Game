@@ -228,20 +228,23 @@ describe("the table call", () => {
     expect(videoRect({ ...area, height: 60 }, slot, resized).height).toBe(60);
   });
 
-  it("keeps both feeds on the table, with independent view controls and no device changes", async () => {
+  it.each(["ca-table", "bg-table table-main"])("keeps both feeds on %s with independent view controls", async (tableClass) => {
     const fake = fakeSession();
     const create = async () => fake.session;
     const user = userEvent.setup();
     function Table() {
       const [open, setOpen] = useState(true);
       const media = useMedia({ gameId: "game-1", enabled: true, createSession: create });
-      return <div className="ca-table" data-phase="bidding">
+      return <div className={tableClass} data-phase="bidding">
         <MediaPanel media={media} currentPlayerSeat={0} open={open} onOpenChange={setOpen} />
-        <div data-video-slot="" /><div className="ca-body"><div className="ca-dock" /></div>
+        <div data-video-slot="" />
+        {tableClass.includes("bg-table")
+          ? <><div className="felt-table" /><div className="hand-panel" /></>
+          : <div className="ca-body"><div className="ca-dock" /></div>}
       </div>;
     }
     const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
-      return new DOMRect(0, this.className === "ca-dock" ? 350 : 0, 350, this.className === "ca-body" ? 500 : 68);
+      return new DOMRect(0, ["ca-dock","hand-panel"].includes(this.className) ? 350 : 0, 350, ["ca-body","felt-table"].includes(this.className) ? 500 : 68);
     });
     try {
       render(<Table />);

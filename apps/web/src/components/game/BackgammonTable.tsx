@@ -10,6 +10,29 @@ import { RulesModal } from "../RulesModal";
 import { Dialog } from "../Dialog";
 import { ChatPanel } from "./ChatPanel";
 
+// Each face has a fixed physical orientation. Rotate its normal toward
+// the viewer at the end of the throw, including for identical rolls.
+const faces = [[0,0], [0,90], [90,0], [-90,0], [0,-90], [0,180]];
+function Throw({roll, opponent}:{roll:number[]; opponent:boolean}) {
+  return <div className="bg-throw" aria-hidden="true" data-opponent={opponent}>
+    {roll.map((value,index)=>{
+      const [x,y] = faces[value-1];
+      return <div className="bg-flight" key={index}>
+        <div className="bg-bounce">
+          <div className="bg-spin">
+            <div className="bg-cube" style={{transform:"rotateY("+(-y)+"deg) rotateX("+(-x)+"deg)"}}>
+              {faces.map(([rx,ry],i)=><div className="bg-side" key={i}
+                style={{transform:"rotateX("+rx+"deg) rotateY("+ry+"deg) translateZ(calc(var(--edge) / 2))"}}>
+                <Dice value={i+1} used={false}/>
+              </div>)}
+            </div>
+          </div>
+        </div>
+      </div>;
+    })}
+  </div>;
+}
+
 function Dice({value,used}:{value:number;used:boolean}) {
   const dots = ["","5","19","159","1379","13579","134679"][value];
   return <span className="bg-die" data-used={used} aria-label={"Die "+value+(used?" used":"")}>
@@ -77,6 +100,7 @@ export function BackgammonTable({state:s,call}:{state:VisibleGameState;call:Reac
     <div className="bg-felt felt-table">
       {player(them)}
       <div className="bg-frame">
+        {!done && b.roll.length===2 && <Throw key={s.trickNumber} roll={b.roll} opponent={lead!==me}/>}
         <div className="bg-half">{Array.from({length:12},(_,i)=>point(13+i))}</div>
         <div className="bg-spine">
           <span aria-label="Opponent on bar">{b.bar[them]||"◇"}</span>

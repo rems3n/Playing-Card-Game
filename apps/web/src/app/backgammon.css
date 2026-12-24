@@ -101,3 +101,55 @@ body:has(.bg-table) { overscroll-behavior:none; background:#142e30 }
   .bg-table > header {gap:3px;font-size:12px}
   .bg-table > header a,.bg-table > header button:not(.vc-trigger) {padding:0 4px}
 }
+
+/* The dock always stays above the board and its noninteractive throw. */
+.bg-table [data-video-slot] {position:relative;z-index:6}
+.bg-throw {
+  --edge:clamp(26px,min(9cqw,12cqh),54px);
+  position:absolute; inset:0; z-index:1; overflow:hidden;
+  pointer-events:none; perspective:950px;
+  animation:bg-clear 1.55s linear both;
+}
+.bg-flight {
+  --time:710ms; --delay:0ms; --tilt:-9deg;
+  position:absolute; left:calc(73% - var(--edge) * 1.21); top:calc(50% - var(--edge) * .65);
+  width:var(--edge);height:var(--edge);
+  animation:bg-cross var(--time) cubic-bezier(.14,.38,.29,1) var(--delay) both;
+}
+.bg-flight + .bg-flight {
+  --tilt:12deg; --time:780ms; --delay:45ms;
+  left:calc(73% + var(--edge) * .16); top:calc(50% - var(--edge) * .36);
+}
+.bg-throw[data-opponent=true] .bg-flight {left:calc(27% - var(--edge) * 1.21);animation-name:bg-return}
+.bg-throw[data-opponent=true] .bg-flight + .bg-flight {left:calc(27% + var(--edge) * .16)}
+.bg-flight:before {
+  content:""; position:absolute; inset:4% -3% -8% 3%; border-radius:24%;
+  background:#06141380;filter:blur(3px);transform:rotate(var(--tilt));
+  animation:bg-shadow var(--time) linear var(--delay) both;
+}
+.bg-flight,.bg-bounce,.bg-spin,.bg-cube {transform-style:preserve-3d}
+.bg-bounce,.bg-spin,.bg-cube,.bg-side {position:absolute;inset:0}
+.bg-bounce {animation:bg-hop var(--time) linear var(--delay) both}
+.bg-spin {animation:bg-turn var(--time) ease-out var(--delay) both}
+.bg-flight + .bg-flight .bg-spin {animation-name:bg-counter}
+.bg-side {backface-visibility:hidden;background:#cfb992;border-radius:13%}
+.bg-side .bg-die {width:100%;height:100%;padding:13%;gap:7%;border-radius:15%;
+  background:linear-gradient(130deg,#fffef5,#fae7bd);box-shadow:inset 0 0 0 1px #b0905c88,inset 0 -2px 3px #ad814c55}
+.bg-side .bg-die i {box-shadow:inset 0 1px 2px #0008}
+@keyframes bg-cross {from{transform:translate(-54cqw,32cqh)}to{transform:translate(0,0)}}
+@keyframes bg-return {from{transform:translate(54cqw,-32cqh)}to{transform:translate(0,0)}}
+@keyframes bg-hop {
+  0%{transform:translateZ(0);animation-timing-function:ease-out}
+  20%{transform:translateZ(110px) translateY(-1.35em);animation-timing-function:ease-in}
+  42%,75%,94%,100%{transform:translateZ(0);animation-timing-function:ease-out}
+  58%{transform:translateZ(48px) translateY(-.65em);animation-timing-function:ease-in}
+  84%{transform:translateZ(15px) translateY(-.18em);animation-timing-function:ease-in}
+}
+@keyframes bg-shadow {0%,42%,75%,94%,100%{opacity:1}20%{opacity:.12}58%{opacity:.45}84%{opacity:.75}}
+@keyframes bg-turn {from{transform:rotateZ(-145deg) rotateX(-540deg) rotateY(430deg)}to{transform:rotateZ(var(--tilt)) rotateX(0deg) rotateY(0deg)}}
+@keyframes bg-counter {from{transform:rotateZ(180deg) rotateX(455deg) rotateY(-545deg)}to{transform:rotateZ(var(--tilt)) rotateX(0deg) rotateY(0deg)}}
+@keyframes bg-clear {0%,82%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce) {
+  .bg-flight,.bg-flight:before,.bg-bounce,.bg-spin {animation:none}
+  .bg-throw {animation-duration:900ms}
+}
