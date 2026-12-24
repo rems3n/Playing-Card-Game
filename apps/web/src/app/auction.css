@@ -1403,3 +1403,79 @@
     padding-block: 4px;
   }
 }
+
+/* The suit is called in 45s, so the marker has no rank. */
+.auction .ca-called {
+  --width: clamp(36px, 6dvh, 50px);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  text-align: left;
+  color: white;
+  font-size: clamp(16px, 4.5vw, 20px);
+}
+.ca-called > span:first-child {
+  display: grid;
+  place-items: center;
+  width: var(--width);
+  aspect-ratio: 5 / 7;
+  border: 2px solid var(--honey);
+  border-radius: 10% / 7%;
+  background: #fffaf0;
+  color: var(--ink);
+  box-shadow: 0 2px 3px #001e2040;
+}
+.ca-called > span.ca-red:first-child {
+  color: #b01736;
+}
+.auction .ca-called .ca-pip {
+  width: 75%;
+  height: auto;
+}
+.ca-called small {
+  display: block;
+  font-size: 0.85em;
+  color: var(--honey);
+}
+.ca-prompt .ca-called {
+  --width: clamp(42px, 10dvh, 84px);
+  font-size: clamp(20px, 3dvh, 26px);
+  gap: 16px;
+}
+.auction .ca-table > header > .ca-pairs {
+  display: flex;
+  flex: 1;
+  justify-content: space-evenly;
+  align-items: center;
+  padding: 0;
+  gap: 3px;
+  border: 0;
+  font-size: clamp(15px, 4.2vw, 19px);
+  font-variant-numeric: tabular-nums;
+}
+.ca-pairs span:first-child {
+  color: var(--honey);
+}
+.ca-pairs small {
+  display: block;
+  font-size: 0.9em;
+  margin-top: 3px;
+}
+.auction[data-teams="3"] .ca-changes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.auction[data-teams="3"] .ca-game-totals {
+  flex-wrap: wrap;
+}
+.auction[data-phase="drawing"] .ca-hand button {
+  opacity: 1;
+}
+@media (max-height: 640px) {
+  .auction[data-phase="drawing"] .ca-prompt {
+    gap: 7px;
+    padding: 0;
+  }
+  .ca-prompt .ca-called {
+    --width: 42px;
+  }
+}

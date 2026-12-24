@@ -8,7 +8,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/useSocket";
 import { connectPlayer, useConnection } from "@/components/ConnectionProvider";
-import type { WaitingRoomState } from "@card-game/shared-types";
+import { auctionTeamCount, type WaitingRoomState } from "@card-game/shared-types";
 import { InvitePanel, useInviteConfig } from "@/components/lobby/InvitePanel";
 
 export default function WaitingRoom() {
@@ -348,6 +348,7 @@ export default function WaitingRoom() {
               )}
               {Array.from({ length: room.maxPlayers }, (_, i) => {
                 const p = room.players.find((p) => p.seatIndex === i);
+                const teamCount = auctionTeamCount(room.maxPlayers);
                 return (
                   <div
                     className={"waiting-seat " + (!p ? "empty" : "")}
@@ -385,9 +386,8 @@ export default function WaitingRoom() {
                       </strong>
                       <small>
                         {room.gameType === "forty-fives" && room.maxPlayers > 2
-                          ? i % 2 === me.seatIndex % 2
-                            ? "Your team"
-                            : "Other team"
+                          ? "Team " + "ABC"[i % teamCount] +
+                            (i % teamCount === me.seatIndex % teamCount ? " · Your team" : "")
                           : "Seat " + (i + 1)}
                       </small>
                     </div>

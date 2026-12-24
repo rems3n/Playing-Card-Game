@@ -4,6 +4,7 @@ import { useTable } from "./useTable";
 import { suitName, rank, id, cardName, red, Pip, Face } from "./TableCards";
 import {
   GamePhase as Phase,
+  auctionTeamCount,
   type VisibleGameState as State,
   type Card,
   type PlayedCard,
@@ -71,12 +72,22 @@ export function AuctionTable({
     key,
   );
   const value = choice?.key === key ? choice.value : undefined;
-  const mySide = (seat: number) => seat % 2 === me % 2;
+  const count = auctionTeamCount(players.length, s.config.teamCount);
+  const team = (seat: number) => seat % count;
+  const us = team(me);
+  const sides = Array.from({ length: count }, (_, i) => team(us + i));
+  const mySide = (seat: number) => team(seat) === us;
   const teams = players.length > 2;
-  const us = me % 2,
-    them = 1 - us;
-  const label = (seat: number) =>
-    mySide(seat) ? (teams ? "Us" : "You") : teams ? "Them" : "Rival";
+  const label = (seat: number) => count === 3
+    ? (mySide(seat) ? "Us " : "") + "ABC"[team(seat)]
+    : mySide(seat) ? (teams ? "Us" : "You") : teams ? "Them" : "Rival";
+  const tableName = (i: number) => (count === 3 ? "ABC"[team(i)] + " · " : "") + seatName(i);
+  const marker = trump && (
+    <strong className="ca-called" role="img" aria-label={"Trump " + suitName[trump]}>
+      <span className={red(trump) ? "ca-red" : ""}><Pip suit={trump} /></span>
+      <span><small>Trump</small>{suitName[trump]}</span>
+    </strong>
+  );
   const isTrump = (c: Card) => trump && (trump === c.suit || id(c) === "A♥");
   const min = s.minKeep ?? 1;
   const recommended = s.myHand.filter((c) => isTrump(c) || c.rank === 13);
@@ -142,7 +153,7 @@ export function AuctionTable({
                 .join(", ")}
             >
               <span className="ca-seat-label">
-                <span className="ca-name">{seatName(i)}</span>
+                <span className="ca-name">{tableName(i)}</span>
                 <span className="ca-seat-tally" data-empty={points === 0}>
                   <svg
                     viewBox="0 0 18 18"
@@ -175,22 +186,22 @@ export function AuctionTable({
   const playedBy = bidder === undefined ? "" : seatName(bidder);
   const tricksWon = (side: number) =>
     players
-      .filter((p) => p.seatIndex % 2 === side)
+      .filter((p) => team(p.seatIndex) === side)
       .reduce((n, p) => n + p.tricksWon, 0);
   const pointsWon = (side: number) =>
     players
-      .filter((p) => p.seatIndex % 2 === side)
+      .filter((p) => team(p.seatIndex) === side)
       .reduce((n, p) => n + playerPoints(p), 0);
   const finished = over || scoring;
   const atTrick = play || review;
-  const missed = bidder !== undefined && s.roundScores[bidder % 2] < 0;
+  const missed = bidder !== undefined && s.roundScores[team(bidder)] < 0;
   const outcome = won
     ? teams
       ? "Your team won!"
       : "You won!"
     : teams
-      ? "Other team won"
-      : seatName(them) + " won";
+      ? count === 3 && s.winnerSeat !== undefined ? "Team " + label(s.winnerSeat) + " won" : "Other team won"
+      : seatName(sides[1]) + " won";
   function cue() {
     if (review && last) return seatName(last.winningSeat) + " won the trick";
     if (!mine) return seatName(turn) + " to play";
@@ -216,17 +227,17 @@ export function AuctionTable({
       ? (s.legalBids ?? [])
       : (s.legalTrumpCalls ?? []).filter((x) => x !== "pass");
   return (
-    <div className="auction" data-phase={phase} data-round={roundNumber + 1}>
+    <div className="auction" data-teams={count} data-phase={phase} data-round={roundNumber + 1}>
       <div className="ca-table">
         <header>
           <button onClick={() => setMenu(true)} aria-label="Table menu">
             Menu
           </button>
           <button
-            className={atTrick ? "ca-live-score" : "ca-score"}
+            className={count === 3 ? "ca-pairs" : atTrick ? "ca-live-score" : "ca-score"}
             aria-label={
               "Scores, " +
-              [us, them]
+              sides
                 .map(
                   (side) =>
                     label(side) +
@@ -240,7 +251,12 @@ export function AuctionTable({
             aria-haspopup="dialog"
             onClick={() => setScoresOpen(true)}
           >
-            {atTrick ? (
+            {count === 3 ? sides.map(side => (
+              <span key={side}>
+                <b>{label(side)} {s.scores[side]}</b>
+                {atTrick && <small>Hand {pointsWon(side)}</small>}
+              </span>
+            )) : atTrick ? (
               <>
                 <span />
                 <span>Hand</span>
@@ -248,12 +264,12 @@ export function AuctionTable({
                 <strong>{label(us)}</strong>
                 <b>{pointsWon(us)}</b>
                 <b>{s.scores[us]}</b>
-                <strong>{label(them)}</strong>
-                <b>{pointsWon(them)}</b>
-                <b>{s.scores[them]}</b>
+                <strong>{label(sides[1])}</strong>
+                <b>{pointsWon(sides[1])}</b>
+                <b>{s.scores[sides[1]]}</b>
               </>
             ) : (
-              [us, them].map((side) => (
+              sides.map((side) => (
                 <span key={side}>
                   {label(side)} <b>{s.scores[side]}</b>
                 </span>
@@ -280,11 +296,7 @@ export function AuctionTable({
                 {playedBy} bid {s.contract}
               </span>
             )}
-            {trump ? (
-              <strong role="img" aria-label={"Trump " + suitName[trump]}>
-                Trump <Pip suit={trump} />
-              </strong>
-            ) : (
+            {trump ? (draw ? null : marker) : (
               <span>
                 {high && bidder === undefined
                   ? "High bid " + high
@@ -306,12 +318,12 @@ export function AuctionTable({
                   <h1>{over ? outcome : missed ? "Bid missed" : "Bid made"}</h1>
                   {bidder !== undefined && (
                     <p>
-                      {playedBy} bid {s.contract} · Took {pointsWon(bidder % 2)}
+                      {playedBy} bid {s.contract} · Took {pointsWon(team(bidder))}
                     </p>
                   )}
                 </div>
                 <div className="ca-changes">
-                  {[us, them].map((i) => (
+                  {sides.map((i) => (
                     <div key={i}>
                       <strong>{label(i)}</strong>
                       <b data-loss={s.roundScores[i] < 0}>
@@ -337,8 +349,9 @@ export function AuctionTable({
                     <b>+5</b>
                   </div>
                 )}
-                {over && s.scores.every((n) => n >= 120) && (
-                  <p>Both reached 120. The bidding side wins.</p>
+                {over && bidder !== undefined && s.scores[bidder] >= 120 &&
+                  sides.filter(side => s.scores[side] >= 120).length > 1 && (
+                  <p>The bidding team reached 120 and wins the tiebreak.</p>
                 )}
                 {over && saved === false && (
                   <button onClick={() => socket.emit("game:join", { gameId })}>
@@ -359,6 +372,7 @@ export function AuctionTable({
               )
             ) : (
               <div className="ca-prompt">
+                {draw && marker}
                 <h1 role="status">{prompt()}</h1>
                 {auction && bidder === undefined && (
                   <div className="ca-bidders">
@@ -366,7 +380,7 @@ export function AuctionTable({
                       const bid = s.bids?.[i];
                       return (
                         <span data-current={i === turn} key={i}>
-                          {seatName(i)}{" "}
+                          {tableName(i)}{" "}
                           <b>{bid == null ? "…" : bid < 0 ? "Pass" : bid}</b>
                         </span>
                       );
@@ -626,8 +640,9 @@ export function AuctionTable({
             <p className="ca-game-totals">
               <span>First to 120</span>
               <span>
-                {label(us)} <b>{s.scores[us]}</b> · {label(them)}{" "}
-                <b>{s.scores[them]}</b>
+                {sides.map((side, i) => (
+                  <span key={side}>{i > 0 && " · "}{label(side)} <b>{s.scores[side]}</b></span>
+                ))}
               </span>
             </p>
             <table aria-label="Hand points by player">
@@ -638,7 +653,7 @@ export function AuctionTable({
                   <th>Points</th>
                 </tr>
               </thead>
-              {[us, them].map((side) => (
+              {sides.map((side) => (
                 <tbody key={side}>
                   {teams && (
                     <tr className="ca-team-total">
@@ -648,7 +663,7 @@ export function AuctionTable({
                     </tr>
                   )}
                   {players
-                    .filter((p) => p.seatIndex % 2 === side)
+                    .filter((p) => team(p.seatIndex) === side)
                     .map((p) => (
                       <tr key={p.seatIndex}>
                         <th scope="row">

@@ -100,10 +100,17 @@ export interface CompletedTrick extends TrickResult {
 
 // ── Game state ──
 
+/** Seats opposite one another are partners. Saved two-team tables retain their format. */
+export function auctionTeamCount(seats: number, saved?: number): 2 | 3 {
+  return seats === 6 && saved !== 2 ? 3 : 2;
+}
+
 export interface GameConfig {
   gameType: GameType;
   maxPlayers: number;
   targetScore: number;
+  /** Auction 45s stores the partnership format alongside scores for replays. */
+  teamCount?: 2 | 3;
   aiDifficulty?: AIDifficulty;
 }
 

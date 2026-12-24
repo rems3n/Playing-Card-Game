@@ -273,7 +273,7 @@ export default function Home() {
                   >
                     {seatChoices.map((n) => (
                       <option value={n} key={n}>
-                        {n} players
+                        {n} players{game === GameType.FortyFives && n === 6 ? " · 3 pairs" : ""}
                       </option>
                     ))}
                   </select>

@@ -178,14 +178,14 @@ describe("seeded complete Forty-Fives games", () => {
         if (event.type === GameEventType.RoundEnded) {
           hands++;
           expect(roundTricks.reduce((a, b) => a + b, 0)).toBe(5);
-          const team = (s: number) => (seats === 2 ? s : s % 2);
-          const taken = [0, 0];
+          const team = (s: number) => s % (seats === 6 ? 3 : 2);
+          const taken = seats === 6 ? [0, 0, 0] : [0, 0];
           for (let s = 0; s < seats; s++)
             taken[team(s)] += roundTricks[s] * TRICK_POINTS;
           // Nobody holding trump is possible, and then the bonus is not won.
           if (highTrumpSeat >= 0)
             taken[team(highTrumpSeat)] += HIGH_TRUMP_BONUS;
-          expect(taken[0] + taken[1]).toBe(
+          expect(taken.reduce((a, b) => a + b, 0)).toBe(
             5 * TRICK_POINTS + (highTrumpSeat >= 0 ? HIGH_TRUMP_BONUS : 0),
           );
 
@@ -231,10 +231,10 @@ describe("seeded complete Forty-Fives games", () => {
     expect(Math.max(...scores)).toBeGreaterThanOrEqual(
       engine.getState().config.targetScore,
     );
-    const both = scores[0] >= 45 && scores[1] >= 45;
-    const expectedSide = both
-      ? engine.getDeclarerSeat() % 2
-      : Number(scores[1] >= 45);
+    const teams = seats === 6 ? 3 : 2;
+    const bidder = engine.getDeclarerSeat() % teams;
+    const expectedSide = scores[bidder] >= 45 ? bidder :
+      [(bidder + 1) % teams, (bidder + 2) % teams].find(i => scores[i] === Math.max(...scores));
     expect(engine.getWinnerSeat()).toBe(expectedSide);
     expect(engine.getVisibleState(0).winnerSeat).toBe(expectedSide);
   });

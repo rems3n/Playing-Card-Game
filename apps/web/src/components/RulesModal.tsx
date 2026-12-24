@@ -102,7 +102,7 @@ const CLASSIC_RULES = {
   overview:
     "Bid for the right to name trump, then take tricks. Each trick is worth 5 points and the highest trump played is worth 5 more, so 30 points are on the table every hand. A side that bids and falls short loses its bid instead of scoring.",
   players:
-    "2, 4 or 6 players. Four and six play in two teams, sitting alternately.",
+    "2, 4 or 6 players. Partners sit across from each other. Six play in three pairs.",
   deck: "All 52 cards",
   goal: "First side to 45 points wins.",
   sections: [
@@ -149,7 +149,7 @@ const CLASSIC_RULES = {
         "5 points for each trick you take.",
         "5 points to whoever played the highest trump in the hand.",
         "The side that won the auction must reach its bid. If it falls short it loses the bid instead of scoring.",
-        "The other side always scores what it takes.",
+        "Each defending team scores what it takes.",
         "First side to 45 wins.",
       ],
     },
@@ -160,7 +160,7 @@ const FORTY_FIVES_RULES = {
   title: "Auction 45s",
   overview:
     "A trick is one card from each player. A hand lasts five tricks. Your bid is how many points you think your side can win in that hand.",
-  players: "2 players or two alternating teams of 2 or 3",
+  players: "2 players or 2 or 3 pairs. With six players, partners sit in seats 1 and 4, 2 and 5, and 3 and 6.",
   deck: "52 cards",
   goal: "First side to 120 points",
   sections: [
@@ -199,7 +199,7 @@ const FORTY_FIVES_RULES = {
       items: [
         "Each trick earns 5 points. Playing the highest trump of the hand earns 5 more.",
         "If you bid 20 and win 25, add 25 to your score. If you bid 20 and win only 15, subtract 20 from your score.",
-        "The first side to 120 wins. If both reach 120 on the same hand, the bidding side wins.",
+        "The first side to 120 wins. The bidding team wins if it reaches 120. If both defending teams reach 120, higher score wins. An exact tie goes to the first tied pair clockwise from the bidder.",
       ],
     },
   ],

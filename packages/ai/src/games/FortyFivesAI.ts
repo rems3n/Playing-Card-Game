@@ -1,5 +1,6 @@
 import {
   Suit,
+  auctionTeamCount,
   type Card,
   type VisibleGameState,
 } from "@card-game/shared-types";
@@ -126,9 +127,10 @@ export function fortyFivesPlayCard(state: VisibleGameState): Card {
         power(card) > power(best.card)),
   );
   // A partner already winning does not need to be beaten.
+  const teams = auctionTeamCount(state.players.length, state.config.teamCount);
   const partnerLeads =
     state.players.length > 2 &&
-    best.seatIndex % 2 === state.mySeat % 2 &&
+    best.seatIndex % teams === state.mySeat % teams &&
     best.seatIndex !== state.mySeat;
   if (winners.length && !partnerLeads) return by(winners, "low");
   return by(legal, "low");

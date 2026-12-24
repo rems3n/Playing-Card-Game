@@ -40,9 +40,13 @@ function event(socket: Socket, name: string) {
   });
 }
 describe("real authenticated Socket.IO gameplay", () => {
-  it.each([GameType.SevenSix, GameType.FortyFives])(
-    "plays a full mixed human/bot %s game through the real socket handlers",
-    async (type) => {
+  it.each([
+    { type: GameType.SevenSix, seats: 4, targetScore: 0 },
+    { type: GameType.FortyFives, seats: 4, targetScore: 2 },
+    { type: GameType.FortyFives, seats: 6, targetScore: 120 },
+  ])(
+    "plays a full mixed human/bot $type game with $seats seats through the real socket handlers",
+    async ({ type, seats, targetScore }) => {
       const http = createServer();
       const io = new Server(http);
       const records = new Map<string, any>();
@@ -109,8 +113,8 @@ describe("real authenticated Socket.IO gameplay", () => {
         host.emit("room:create", {
           gameType: type,
           config: {
-            maxPlayers: 4,
-            targetScore: type === GameType.FortyFives ? 2 : 0,
+            maxPlayers: seats,
+            targetScore,
           },
         });
         const { roomId } = await next;
@@ -150,9 +154,20 @@ describe("real authenticated Socket.IO gameplay", () => {
             expect(state.players.some((p) => "hand" in p)).toBe(false);
             if (state.phase === GamePhase.TrickResolution) {
               reviews.push(state);
-              expect(state.currentTrick).toHaveLength(4);
+              expect(state.currentTrick).toHaveLength(seats);
               expect(state.currentTrick).toEqual(state.lastTrick?.cards);
               expect(state.legalMoves).toEqual([]);
+              return;
+            }
+            if (state.phase === GamePhase.Drawing) {
+              const action = "keep-" + state.roundNumber;
+              if (!state.myKeep && !actions.has(action)) {
+                actions.add(action);
+                socket.emit("game:keep", {
+                  gameId, roundNumber: state.roundNumber,
+                  cards: state.myHand.slice(0, 3),
+                });
+              }
               return;
             }
             if (state.phase === GamePhase.RoundScoring) {
@@ -213,6 +228,15 @@ describe("real authenticated Socket.IO gameplay", () => {
         host.emit("game:join", { gameId });
         rejoined.emit("game:join", { gameId });
         const result = await finished;
+        if (seats === 6) {
+          for (const review of reviews) {
+            expect(review.config.teamCount).toBe(3);
+            expect(review.scores.slice(0, 3)).toEqual(review.scores.slice(3));
+          }
+          const final = (await service.getRoom(gameId))!.engine.getState();
+          expect(final.scores.slice(0, 3)).toEqual(final.scores.slice(3));
+          expect(Math.max(...final.scores)).toBeGreaterThanOrEqual(120);
+        }
         expect(errors).toEqual([]);
         expect(result.saved).toBe(true);
         expect(reviews.length).toBeGreaterThan(0);

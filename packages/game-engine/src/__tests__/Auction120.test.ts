@@ -147,6 +147,38 @@ describe("Auction to 120", () => {
       expect(s.scores[game.getWinnerSeat()]).toBeGreaterThanOrEqual(120);
     },
   );
+  it("scores three independent pairs and assigns the contract and high trump once", () => {
+    const game = table(6);
+    expect(game.getVisibleState(5).config.teamCount).toBe(3);
+    expect([0,1,2,3,4,5].map(i => game.teamOf(i))).toEqual([0,1,2,0,1,2]);
+    const snapshot = structuredClone(game.serialize());
+    const bonus = { seatIndex: 3, card: { suit: Suit.Clubs, rank: 5 } };
+    game.restore({ ...snapshot, declarer: 5, contract: 15, highTrump: bonus });
+    game.getState().players.forEach((p,i) => p.tricksWon = [1,0,1,0,1,2][i]);
+    expect(game.calculateRoundScores()).toEqual([10,5,15,10,5,15]);
+    game.restore({ ...game.serialize(), contract: 20 });
+    expect(game.calculateRoundScores()).toEqual([10,5,-20,10,5,-20]);
+    game.getState().scores = [125,130,120,125,130,120];
+    expect(game.getWinnerSeat()).toBe(2);
+    game.getState().scores = [125,130,100,125,130,100];
+    expect(game.getWinnerSeat()).toBe(1);
+    game.getState().scores = [125,125,100,125,125,100];
+    expect(game.getWinnerSeat()).toBe(0);
+  });
+
+  it("keeps six-seat score ownership through reconnects, including older games", () => {
+    const game = table(6);
+    const saved = JSON.parse(JSON.stringify(game.serialize()));
+    const restored = table(6);
+    restored.restore(structuredClone(saved));
+    expect(restored.teamOf(5)).toBe(2);
+    delete saved.state.config.teamCount;
+    restored.restore(saved);
+    expect(restored.getVisibleState(0).config.teamCount).toBe(2);
+    expect(restored.teamOf(5)).toBe(1);
+    expect(restored.teamOf(4)).toBe(0);
+  });
+
   it("restores a locked draw privately and rejects invalid selections", () => {
     const game = table(6),
       i = bid(game),

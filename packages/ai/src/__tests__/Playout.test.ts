@@ -14,6 +14,12 @@ import { fortyFivesPlayCard } from "../games/FortyFivesAI.js";
 import { chooseSevenSixBid, chooseSevenSixCard } from "../playout/sevenSix.js";
 import { createAIPlayer } from "../strategies/StrategyFactory.js";
 
+it("scores the strongest of two opposing 45s pairs in six-seat playouts", () => {
+  expect(margin([5, 10, 15, 5, 10, 15], 3)).toBe(-10);
+  expect(margin([5, 10, 15, 5, 10, 15], 5)).toBe(5);
+  expect(margin([-15, 5, -15, 5, -15, 5], 4, 2)).toBe(-20);
+});
+
 function rng(seed: number) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;

@@ -11,6 +11,7 @@ interface Result {
   myScore: number;
   winnerSeat?: number | null;
   mySeat: number;
+  config?: { teamCount?: number };
   finalScores: number[];
   completedAt: string;
   players: {
@@ -163,10 +164,11 @@ function GameHistory() {
               game.gameType === "seven-six" &&
               game.myScore === best &&
               game.finalScores.filter((score) => score === best).length > 1;
+            const teams = game.config?.teamCount === 3 ? 3 : 2;
             const won =
               game.gameType === "forty-fives" && game.winnerSeat != null
                 ? game.winnerSeat >= 0 &&
-                  game.mySeat % 2 === game.winnerSeat % 2
+                  game.mySeat % teams === game.winnerSeat % teams
                 : game.myScore === best;
             return (
               <details className="panel history-game" key={game.id}>
@@ -205,7 +207,7 @@ function GameHistory() {
                           {p.isAi ? " · Bot" : ""}
                           {game.gameType === "forty-fives" ||
                           game.gameType === "spades"
-                            ? ` · Team ${(p.seatPosition % 2) + 1}`
+                            ? ` · Team ${"ABC"[p.seatPosition % teams]}`
                             : ""}
                         </span>
                         <strong>{p.finalScore}</strong>

@@ -473,6 +473,55 @@ describe("Auction 45s on a phone", () => {
     return view;
   }
 
+  function sixSeats(): Partial<VisibleGameState> {
+    return {
+      config: { gameType: GameType.FortyFives, maxPlayers: 6, teamCount: 3, targetScore: 120 },
+      mySeat: 5,
+      players: Array.from({ length: 6 }, (_, seatIndex) => ({
+        ...initial().players[0], seatIndex, displayName: "Guest " + (seatIndex + 1),
+        tricksWon: [0, 1, 1, 2, 0, 1][seatIndex],
+      })),
+      scores: [10, 20, 30, 10, 20, 30],
+      roundScores: [10, 5, 15, 10, 5, 15],
+      highTrumpSeat: 2,
+      currentTrick: [],
+      declarerSeat: 2, contract: 15,
+    };
+  }
+
+  it("shows all three scores and groups opposite seats, including the high trump bonus", () => {
+    showTable(sixSeats());
+    fireEvent.click(screen.getByRole("button", {
+      name: /Scores, Us C hand 15 game 30, A hand 10 game 10, B hand 5 game 20/,
+    }));
+    const groups = screen.getByRole("dialog").querySelectorAll("tbody");
+    expect(groups).toHaveLength(3);
+    expect(groups[0].textContent).toMatch(/Us C.*Guest 3.*Guest 6/);
+    expect(groups[1].textContent).toMatch(/Guest 1.*Guest 4/);
+    expect(groups[2].textContent).toMatch(/Guest 2.*Guest 5/);
+  });
+
+  it("credits the partner opposite the winning bidder and shows both defending results", () => {
+    showTable({ ...sixSeats(), phase: GamePhase.GameOver, winnerSeat: 2,
+      scores: [80, 110, 120, 80, 110, 120] });
+    const result = within(screen.getByRole("region", { name: "Hand results" }));
+    expect(result.getByText("Your team won!")).toBeTruthy();
+    for (const gain of ["+5", "+10", "+15"]) expect(result.getByText(gain)).toBeTruthy();
+  });
+
+  it("marks selections without treating any discard as an illegal card", () => {
+    showTable({ ...sixSeats(), phase: GamePhase.Drawing, minKeep: 2,
+      myHand: [card, {rank: 5, suit: Suit.Clubs}, {rank: 6, suit: Suit.Diamonds},
+        {rank: 2, suit: Suit.Hearts}, {rank: 7, suit: Suit.Clubs}] });
+    expect(screen.getByRole("img", { name: "Trump Spades" }).textContent).toContain("Spades");
+    const hand = screen.getByRole("group", { name: "Your hand" });
+    expect(hand.querySelectorAll('[data-illegal="true"]')).toHaveLength(0);
+    const toggle = within(hand).getByRole("button", { name: "2 of Hearts, discard" });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(hand.querySelectorAll('[data-illegal="true"]')).toHaveLength(0);
+  });
+
   it("names the only legal card and waits for a separate confirmation", () => {
     showTable({ myHand: [card, { rank: 9, suit: Suit.Clubs }] });
     expect(screen.getByText("Tap the Ace of Spades")).toBeTruthy();

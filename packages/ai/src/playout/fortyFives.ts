@@ -4,7 +4,7 @@ import {
   type GameState,
   type VisibleGameState,
 } from "@card-game/shared-types";
-import { Suit } from "@card-game/shared-types";
+import { Suit, auctionTeamCount } from "@card-game/shared-types";
 import { FortyFivesEngine } from "@card-game/game-engine";
 import { determinize } from "./determinize.js";
 import { bestTrump, fortyFivesPlayCard, handStrength } from "../games/FortyFivesAI.js";
@@ -15,8 +15,6 @@ import { bestTrump, fortyFivesPlayCard, handStrength } from "../games/FortyFives
  * was mostly noise and the Expert lost to the heuristic it was built on.
  */
 export const DEFAULT_PLAYOUTS = 120;
-
-const teamOf = (seat: number, seats: number) => (seats === 2 ? seat : seat % 2);
 
 /**
  * Whether an imagined deal squares with the auction. A seat that passed is
@@ -53,6 +51,7 @@ export function imagine(state: VisibleGameState, hands: Card[][]): FortyFivesEng
   const blank = engine.getState();
   const full: GameState = {
     ...blank,
+    config: { ...blank.config, ...state.config },
     phase: GamePhase.Playing,
     players: blank.players.map((player, seat) => ({
       ...player,
@@ -97,12 +96,11 @@ export function playOut(engine: FortyFivesEngine): number[] {
   return engine.getState().roundScores;
 }
 
-/** My side's points less the other side's, for the hand as scored. */
-export function margin(scores: number[], mySeat: number): number {
-  const seats = scores.length;
-  const mine = teamOf(mySeat, seats);
-  const other = scores.findIndex((_, seat) => teamOf(seat, seats) !== mine);
-  return scores[mySeat] - (other >= 0 ? scores[other] : 0);
+/** Compare against the stronger opposing pair, including the third team. */
+export function margin(scores: number[], mySeat: number, saved?: number): number {
+  const teams = auctionTeamCount(scores.length, saved);
+  const rivals = scores.slice(0, teams).filter((_, team) => team !== mySeat % teams);
+  return scores[mySeat] - Math.max(...rivals);
 }
 
 /**
@@ -123,7 +121,7 @@ export function chooseFortyFivesCard(
     for (const move of moves) {
       const engine = imagine(state, hands);
       engine.playCard(state.mySeat, move);
-      totals.set(move, totals.get(move)! + margin(playOut(engine), state.mySeat));
+      totals.set(move, totals.get(move)! + margin(playOut(engine), state.mySeat, state.config.teamCount));
     }
   }
   let best = moves[0];
@@ -142,6 +140,7 @@ function pointsWithTrump(state: VisibleGameState, hands: Card[][], trump: Suit):
   const blank = engine.getState();
   const full: GameState = {
     ...blank,
+    config: { ...blank.config, ...state.config },
     phase: GamePhase.Playing,
     players: blank.players.map((player, seat) => ({ ...player, hand: hands[seat], tricksWon: 0 })),
     currentTrick: [],

@@ -50,6 +50,7 @@ export async function userRoutes(fastify: FastifyInstance): Promise<void> {
           winnerSeat: games.winnerSeat,
           seat: gamePlayers.seatPosition,
           finalScores: games.finalScores,
+          config: games.config,
         })
         .from(gamePlayers)
         .innerJoin(games, eq(gamePlayers.gameId, games.id))
@@ -63,9 +64,10 @@ export async function userRoutes(fastify: FastifyInstance): Promise<void> {
         if (!gameStats[gt]) gameStats[gt] = { played: 0, wins: 0 };
         gameStats[gt].played++;
         const scores = row.finalScores as number[] | null;
+        const teams = (row.config as { teamCount?: number } | null)?.teamCount === 3 ? 3 : 2;
         if (
           gt === "forty-fives" && row.winnerSeat != null
-            ? row.winnerSeat >= 0 && row.seat % 2 === row.winnerSeat % 2
+            ? row.winnerSeat >= 0 && row.seat % teams === row.winnerSeat % teams
             : scores?.length
               ? row.finalScore ===
                 (["hearts", "rummy"].includes(gt)

@@ -1,5 +1,6 @@
 import {
   GameEventType,
+  auctionTeamCount,
   GamePhase,
   GameType,
   Rank,
@@ -26,7 +27,7 @@ export const TRICK_POINTS = 5;
 /** To whoever played the highest trump in the hand. */
 export const HIGH_TRUMP_BONUS = 5;
 export const TARGET_SCORE = 45;
-/** Two, four or six people. Four and six play in two teams. */
+/** Two, four or six people. Partners sit opposite one another. */
 export const SEATS = [2, 4, 6] as const;
 
 /**
@@ -66,6 +67,7 @@ export class FortyFivesEngine extends GameEngine {
       gameType: GameType.FortyFives,
       // A caller may choose the target, never the table size validated above.
       maxPlayers: seats,
+      teamCount: auctionTeamCount(seats),
       targetScore: config?.targetScore ?? TARGET_SCORE,
     });
   }
@@ -119,9 +121,9 @@ export class FortyFivesEngine extends GameEngine {
 
   // ── Teams ──
 
-  /** Seat 0,2,4 against 1,3,5. Two players are simply on their own. */
+  /** Six seats pair 0/3, 1/4 and 2/5. Two seats play head-to-head. */
   teamOf(seatIndex: number): number {
-    return this.state.players.length === 2 ? seatIndex : seatIndex % 2;
+    return seatIndex % (this.state.config.teamCount ?? 2);
   }
   private teamSeats(team: number): number[] {
     return this.state.players
@@ -129,7 +131,7 @@ export class FortyFivesEngine extends GameEngine {
       .filter((seat) => this.teamOf(seat) === team);
   }
   private teams(): number[] {
-    return this.state.players.length === 2 ? [0, 1] : [0, 1];
+    return this.state.config.teamCount === 3 ? [0, 1, 2] : [0, 1];
   }
 
   setPlayer(
@@ -417,7 +419,7 @@ export class FortyFivesEngine extends GameEngine {
   calculateRoundScores(): number[] {
     const seats = this.state.players.length;
     const scores = new Array(seats).fill(0);
-    const taken = new Array(2).fill(0);
+    const taken = this.teams().map(() => 0);
     for (const player of this.state.players)
       taken[this.teamOf(player.seatIndex)] += player.tricksWon * TRICK_POINTS;
     if (this.highTrump)
@@ -443,23 +445,13 @@ export class FortyFivesEngine extends GameEngine {
   getWinnerSeat(): number {
     const target = this.state.config.targetScore;
     const declaringTeam = this.declarer >= 0 ? this.teamOf(this.declarer) : 0;
-    const reached = this.teams().filter((team) =>
-      this.teamSeats(team).some((seat) => this.state.scores[seat] >= target),
-    );
-    // Both sides can cross together; the side that bid is counted out first.
-    const team =
-      reached.length > 1
-        ? reached.includes(declaringTeam)
-          ? declaringTeam
-          : reached[0]
-        : (reached[0] ??
-          this.teams().reduce((best, t) =>
-            this.state.scores[this.teamSeats(t)[0]] >
-            this.state.scores[this.teamSeats(best)[0]]
-              ? t
-              : best,
-          ));
-    return this.teamSeats(team)[0];
+    // Count the bidder first. Otherwise the highest total wins, breaking
+    // an exact tie between defenders clockwise from the bidder.
+    const teams = this.teams();
+    const scores = this.state.scores;
+    if (scores[declaringTeam] >= target) return declaringTeam;
+    const clockwise = teams.map(offset => (declaringTeam + offset) % teams.length);
+    return clockwise.reduce((best, side) => scores[side] > scores[best] ? side : best);
   }
 
   startNextRound(): void {
@@ -513,6 +505,9 @@ export class FortyFivesEngine extends GameEngine {
 
   restore(data: Record<string, unknown>): void {
     super.restore(data);
+    // Old active tables have already scored alternating teams. Keep that
+    // grouping on reconnect, even when totals happen to be identical.
+    this.state.config.teamCount ??= 2;
     this.stock = (data.stock as Card[]) ?? [];
     this.kitty = (data.kitty as Card[]) ?? [];
     this.keeps = (data.keeps as Record<number, Card[]>) ?? {};

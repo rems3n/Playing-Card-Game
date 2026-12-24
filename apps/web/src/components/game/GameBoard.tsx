@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   GamePhase,
+  auctionTeamCount,
   GameType,
   type Card,
   type PlayedCard,
@@ -235,6 +236,7 @@ function FamilyTable() {
     return <AuctionTable key={state.gameId} state={state} saved={saveStatus} call={call} />;
   const reviewing = state.phase === GamePhase.TrickResolution;
   const roundOver = state.phase === GamePhase.RoundScoring;
+  const teamCount = auctionTeamCount(state.players.length, state.config.teamCount);
   const familyGame = state.gameType === GameType.FortyFives;
   // 45s only: who won the auction, once it has closed.
   const declarer =
@@ -313,7 +315,7 @@ function FamilyTable() {
                       {p.seatIndex === state.mySeat && <small> You</small>}
                       {state.gameType === GameType.FortyFives &&
                         state.players.length > 2 && (
-                          <small> · Team {(p.seatIndex % 2) + 1}</small>
+                          <small> · Team {(p.seatIndex % teamCount) + 1}</small>
                         )}
                     </th>
                     <td>
@@ -496,7 +498,7 @@ familyGame && !done && (
             <section className="panel round-result" aria-label="Hand results">
               <p className="eyebrow">HAND {state.roundNumber + 1} COMPLETE</p>
               <h2>{!handWinners.length || handBest <= 0 ? "Nobody scored this hand" : state.gameType === GameType.FortyFives && state.players.length > 2
-                ? `Team ${(handWinners[0].seatIndex % 2) + 1} takes the hand`
+                ? `Team ${(handWinners[0].seatIndex % teamCount) + 1} takes the hand`
                 : `${handWinners.map(p => p.seatIndex === state.mySeat ? "You" : p.displayName).join(" & ")} ${handWinners.length > 1 || handWinners[0]?.seatIndex === state.mySeat ? "earn" : "earns"} the most points`}</h2>
               <ul className="round-points">
                 {state.players.map(p => <li key={p.seatIndex}><span>{p.seatIndex === state.mySeat ? "You" : p.displayName}</span><strong>+{state.roundScores[p.seatIndex]} points</strong></li>)}
