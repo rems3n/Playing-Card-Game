@@ -1,7 +1,7 @@
 # Family-game QA and defect review
 
 Scope: the supported family web flows, Seven-Six (2–7 players), and Auction 45s
-(2, 4 or 6 players). Native app release certification, legacy Hearts/Spades/Rummy
+(2–7 players). Native app release certification, legacy Hearts/Spades/Rummy
 screens, and stronger AI are separate workstreams.
 
 ## Phone-viewport pass (Chromium at real viewports, driving the running app)
@@ -103,11 +103,11 @@ credentials and is part of the outstanding device acceptance.
 
 The family table plays **Auction Forty-Fives to 120** with a three-card kitty
 and a draw. The top trumps are 5, J and A♥. In clubs and spades check that
-2 beats 3 in a plain suit and 3 beats 2 in trump. The high-trump bonus must
+2 beats 3 both in a plain suit and in trump. The high-trump bonus must
 use the same order. See [the full house rules](FORTY-FIVES.md).
 
-`Auction120.test.ts` covers the family rules and complete matches with two,
-four or six players. `FortyFivesRules.test.ts` and `FortyFivesSimulation.test.ts`
+`Auction120.test.ts` covers the family rules and complete matches with two
+through seven players. `FortyFivesRules.test.ts` and `FortyFivesSimulation.test.ts`
 also exercise the separate legacy 45-point rules.
 
 ## Remaining release work identified by review

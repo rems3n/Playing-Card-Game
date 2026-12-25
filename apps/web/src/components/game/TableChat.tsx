@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from "react-dom";
 import { useState, useRef, useEffect } from "react";
 import type { TableMessage } from "@card-game/shared-types";
 import { useSocket } from "@/hooks/useSocket";
@@ -226,10 +227,12 @@ export function TableChat({
   gameId,
   me,
   yourTurn,
+  dock,
 }: {
   gameId: string;
   me: number;
   yourTurn: boolean;
+  dock?: HTMLElement | null;
 }) {
   const socket = useSocket();
   const [open, setOpen] = useState(false),
@@ -338,28 +341,20 @@ export function TableChat({
         }),
     );
   }
-  return (
-    <>
-      <button
-        className="ca-chat-open"
-        aria-label={unread ? "Chat, " + unread + " unread" : "Chat"}
-        onClick={show}
-      >
-        Chat{unread > 0 && <b>{unread}</b>}
-      </button>
-      {toast && (
-        <button aria-live="polite" className="ca-toast" onClick={show}>
-          {toast}
-        </button>
-      )}
-      <Dialog open={open} onClose={close} titleId="ca-chat-title">
-        {open && (
+  useEffect(() => {
+    if (dock && window.matchMedia?.("(min-width: 960px)").matches) {
+      showing.current = true;
+      setOpen(true);
+      setUnread(0);
+    }
+  }, [dock]);
+  const panel = (
           <section className="ca-sheet ca-chat">
             <header>
               <h2 id="ca-chat-title">Table chat</h2>
               <button onClick={close}>Close</button>
             </header>
-            {yourTurn && (
+            {yourTurn && !dock && (
               <button className="chat-turn" aria-live="polite" onClick={close}>
                 Your turn · Back to table
               </button>
@@ -416,8 +411,24 @@ export function TableChat({
             </form>
             <Recorder busy={busy} send={(audio) => send({ audio })} />
           </section>
-        )}
-      </Dialog>
+  );
+  return (
+    <>
+      <button
+        className="ca-chat-open"
+        aria-label={unread ? "Chat, " + unread + " unread" : "Chat"}
+        aria-expanded={open}
+        onClick={open ? close : show}
+      >
+        Chat{unread > 0 && <b>{unread}</b>}
+      </button>
+      {toast && (
+        <button aria-live="polite" className="ca-toast" onClick={show}>
+          {toast}
+        </button>
+      )}
+      {dock ? open && createPortal(panel, dock) :
+        <Dialog open={open} onClose={close} titleId="ca-chat-title">{open && panel}</Dialog>}
     </>
   );
 }

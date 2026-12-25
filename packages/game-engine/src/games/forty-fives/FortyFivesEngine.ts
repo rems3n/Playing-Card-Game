@@ -27,8 +27,8 @@ export const TRICK_POINTS = 5;
 /** To whoever played the highest trump in the hand. */
 export const HIGH_TRUMP_BONUS = 5;
 export const TARGET_SCORE = 45;
-/** Two, four or six people. Partners sit opposite one another. */
-export const SEATS = [2, 4, 6] as const;
+/** Odd tables play cut-throat in Auction to 120. */
+export const SEATS = [2, 3, 4, 5, 6, 7] as const;
 
 /**
  * Auction Forty-Fives.
@@ -49,7 +49,7 @@ export class FortyFivesEngine extends GameEngine {
   private kitty: Card[] = [];
   private keeps: Record<number, Card[]> = {};
   private get minKeep() {
-    return this.state.players.length === 6 ? 2 : 1;
+    return Math.max(1, this.getActivePlayers().length - 4);
   }
   private dealerSeat = 0;
   /** Seat that won the auction; -1 until the bidding ends. */
@@ -60,8 +60,8 @@ export class FortyFivesEngine extends GameEngine {
 
   constructor(gameId: string, config?: Partial<GameConfig>) {
     const seats = config?.maxPlayers ?? 4;
-    if (!SEATS.includes(seats as (typeof SEATS)[number]))
-      throw new Error("Forty-Fives is played by 2, 4 or 6 people");
+    if ((seats % 2 && config?.targetScore !== 120) || !SEATS.includes(seats as (typeof SEATS)[number]))
+      throw new Error("Choose 2, 4 or 6 players, or 3, 5 or 7 for cut-throat to 120");
     super(gameId, {
       ...config,
       gameType: GameType.FortyFives,
@@ -131,7 +131,12 @@ export class FortyFivesEngine extends GameEngine {
       .filter((seat) => this.teamOf(seat) === team);
   }
   private teams(): number[] {
-    return this.state.config.teamCount === 3 ? [0, 1, 2] : [0, 1];
+    return Array.from({length: this.state.config.teamCount ?? 2}, (_, i) => i);
+  }
+
+  protected getActivePlayers(): PlayerState[] {
+    const sides = this.state.playoffTeams;
+    return this.state.players.filter(p => !sides || sides.includes(this.teamOf(p.seatIndex)));
   }
 
   setPlayer(
@@ -165,15 +170,20 @@ export class FortyFivesEngine extends GameEngine {
     this.state.dealerSeat = this.dealerSeat;
 
     const deck = shuffleDeck(createStandardDeck());
-    const hands = dealCards(deck, seats, HAND_SIZE);
+    const active = this.getActivePlayers();
+    const hands = dealCards(deck, active.length, HAND_SIZE);
     this.keeps = {};
-    this.kitty = this.auction120 ? deck.slice(seats * 5, seats * 5 + 3) : [];
-    this.stock = this.auction120 ? deck.slice(seats * 5 + 3) : [];
-    for (let i = 0; i < seats; i++) {
-      this.state.players[i].hand = sortCards(hands[i]);
-      this.state.players[i].tricksWon = 0;
+    const dealt = active.length * HAND_SIZE;
+    this.kitty = this.auction120 ? deck.slice(dealt, dealt + 3) : [];
+    this.stock = this.auction120 ? deck.slice(dealt + 3) : [];
+    for (const player of this.state.players) {
+      const index = active.indexOf(player);
+      player.hand = index < 0 ? [] : sortCards(hands[index]);
+      player.tricksWon = 0;
+      if (index < 0) this.state.bids[player.seatIndex] = PASS;
     }
-    this.state.currentPlayerSeat = (this.dealerSeat + 1) % seats;
+    this.state.currentPlayerSeat = this.dealerSeat;
+    this.advanceToNextPlayer();
     this.addEvent(GameEventType.CardsDealt, undefined, { handSize: HAND_SIZE });
     this.setPhase(GamePhase.Bidding);
   }
@@ -233,13 +243,11 @@ export class FortyFivesEngine extends GameEngine {
     this.state.bids![seatIndex] = bid;
     this.addEvent(GameEventType.BidPlaced, seatIndex, { bid });
 
-    const seats = this.state.players.length;
-    // The auction closes once the dealer has spoken.
     if (seatIndex === this.dealerSeat) {
       this.closeAuction();
       return;
     }
-    this.state.currentPlayerSeat = (seatIndex + 1) % seats;
+    this.advanceToNextPlayer();
   }
 
   private closeAuction(): void {
@@ -287,7 +295,7 @@ export class FortyFivesEngine extends GameEngine {
     const state = this.state,
       player = state.players[seat];
     if (
-      !player ||
+      !player || !this.getActivePlayers().includes(player) ||
       state.phase !== GamePhase.Drawing ||
       round !== state.roundNumber ||
       this.keeps[seat]
@@ -306,10 +314,11 @@ export class FortyFivesEngine extends GameEngine {
       throw Error("Choose distinct cards from your own hand.");
     this.keeps[seat] = kept;
     this.addEvent(GameEventType.CardsKept, seat, {});
-    if (Object.keys(this.keeps).length !== state.players.length) return;
+    if (Object.keys(this.keeps).length !== this.getActivePlayers().length) return;
     for (let i = 1; i <= state.players.length; i++) {
       const p = state.players[(this.dealerSeat + i) % state.players.length],
         chosen = this.keeps[p.seatIndex];
+      if (!chosen) continue;
       p.hand = sortCards([
         ...chosen,
         ...this.stock.splice(0, 5 - chosen.length),
@@ -436,28 +445,50 @@ export class FortyFivesEngine extends GameEngine {
     return scores;
   }
 
+  private leaders(scores: number[], delta = this.state.roundScores): number[] {
+    const sides = this.state.playoffTeams ?? this.teams();
+    const bidder = this.teamOf(this.declarer);
+    if (sides.includes(bidder) && delta[bidder] >= 0 && scores[bidder] >= this.state.config.targetScore) return [bidder];
+    const high = Math.max(...sides.map(t => scores[t]));
+    return sides.filter(t => scores[t] === high);
+  }
+
+  protected endRound(): void {
+    const s = this.state;
+    const delta = this.calculateRoundScores();
+    const stats = s.auctionStats ??= s.players.map(() => ({ tricks: 0, high: 0, contracts: 0, made: 0 }));
+    for (const p of this.getActivePlayers()) {
+      const i = p.seatIndex, row = stats[i];
+      row.tricks += p.tricksWon;
+      if (i === this.highTrump?.seatIndex) row.high++;
+      if (i === this.declarer) {
+        row.contracts++;
+        if (delta[i] > 0) row.made++;
+      }
+    }
+    const totals = s.scores.map((score, i) => score + delta[i]);
+    const tied = this.leaders(totals, delta);
+    if (this.auction120 && tied.length > 1 && totals[tied[0]] >= s.config.targetScore)
+      s.playoffTeams = tied;
+    super.endRound();
+  }
+
   isGameOver(): boolean {
-    return this.state.scores.some(
-      (score) => score >= this.state.config.targetScore,
-    );
+    const leaders = this.leaders(this.state.scores);
+    return (!this.auction120 || leaders.length === 1) &&
+      this.state.scores[leaders[0]] >= this.state.config.targetScore;
   }
 
   getWinnerSeat(): number {
-    const target = this.state.config.targetScore;
-    const declaringTeam = this.declarer >= 0 ? this.teamOf(this.declarer) : 0;
-    // Count the bidder first. Otherwise the highest total wins, breaking
-    // an exact tie between defenders clockwise from the bidder.
-    const teams = this.teams();
-    const scores = this.state.scores;
-    if (scores[declaringTeam] >= target) return declaringTeam;
-    const clockwise = teams.map(offset => (declaringTeam + offset) % teams.length);
-    return clockwise.reduce((best, side) => scores[side] > scores[best] ? side : best);
+    const leaders = this.leaders(this.state.scores);
+    return this.auction120 && leaders.length > 1 ? -1 : leaders[0];
   }
 
   startNextRound(): void {
     if (this.state.phase !== GamePhase.RoundScoring)
       throw new Error("The hand is not ready for another deal");
-    this.dealerSeat = (this.dealerSeat + 1) % this.state.players.length;
+    const active = this.getActivePlayers();
+    this.dealerSeat = (active.find(p => p.seatIndex > this.dealerSeat) ?? active[0]).seatIndex;
     super.startNextRound();
   }
 
@@ -467,6 +498,8 @@ export class FortyFivesEngine extends GameEngine {
     const base = super.getVisibleState(seatIndex);
     return {
       ...base,
+      playoffTeams: this.state.playoffTeams,
+      auctionStats: this.state.auctionStats,
       ...(base.phase === GamePhase.Drawing
         ? {
             keptSeats: Object.keys(this.keeps).map(Number),
@@ -507,7 +540,7 @@ export class FortyFivesEngine extends GameEngine {
     super.restore(data);
     // Old active tables have already scored alternating teams. Keep that
     // grouping on reconnect, even when totals happen to be identical.
-    this.state.config.teamCount ??= 2;
+    this.state.config.teamCount ??= auctionTeamCount(this.state.players.length, 2);
     this.stock = (data.stock as Card[]) ?? [];
     this.kitty = (data.kitty as Card[]) ?? [];
     this.keeps = (data.keeps as Record<number, Card[]>) ?? {};

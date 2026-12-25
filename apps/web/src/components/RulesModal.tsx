@@ -160,7 +160,7 @@ const FORTY_FIVES_RULES = {
   title: "Auction 45s",
   overview:
     "A trick is one card from each player. A hand lasts five tricks. Your bid is how many points you think your side can win in that hand.",
-  players: "2 players or 2 or 3 pairs. With six players, partners sit in seats 1 and 4, 2 and 5, and 3 and 6.",
+  players: "Two play head-to-head. Three, five or seven play cut-throat and score individually. Four or six play in pairs. With six players, partners sit in seats 1 and 4, 2 and 5, and 3 and 6.",
   deck: "52 cards",
   goal: "First side to 120 points",
   sections: [
@@ -174,7 +174,7 @@ const FORTY_FIVES_RULES = {
     {
       heading: "Discard & draw",
       items: [
-        "Checked cards stay in your hand. Tap a card to change it. Keep one to five cards, or at least two with six players. The rest are discarded.",
+        "Checked cards stay in your hand. Tap a card to change it. Keep one to five cards, or at least two with six players and three with seven. The rest are discarded.",
         "Once everyone confirms, you draw back to five cards. The bidder plays first.",
       ],
     },
@@ -182,15 +182,15 @@ const FORTY_FIVES_RULES = {
       heading: "Play a trick",
       items: [
         "The ace of hearts always counts as trump. If someone leads a different suit, match that suit or play trump. If you have none of the suit led, play any card.",
-        "On a trump lead, follow trump if possible. You can play off suit if all your trumps are among the top three and higher than the lead.",
+        "Reneging lets you save the 5 of trump, J of trump or A♥ when it outranks the trump led. You may discard off suit only if every trump you hold is protected. With just J as trump, follow a 5 lead. If a lower trump was led and the 5 came later, you may save J.",
         "The highest trump wins. If no one plays trump, the highest card of the first suit wins. The winner starts the next trick.",
       ],
     },
     {
       heading: "High to low",
       items: [
-        "Trump in any suit goes 5, J, A♥, ace of trump (if different), K, Q, 10, 9, 8, 7, 6, 4, 3, 2.",
-        "In clubs and spades, 2 beats 3 unless that suit is trump. When it’s trump, 3 beats 2.",
+        "Top trumps are 5, J, A♥, ace of trump (if different), K, Q. Red numbers descend from 10 to 2, skipping 5.",
+        "In clubs and spades, 2 beats 3 even in trump. Black trump numbers after Q go 2, 3, 4, 6, 7, 8, 9, 10.",
         "Plain suits start K, Q, J. Black numbers run 2 up to 10, red numbers 10 down to 2. A plain black ace sits below J. A plain A♦ ranks last.",
       ],
     },
@@ -199,7 +199,7 @@ const FORTY_FIVES_RULES = {
       items: [
         "Each trick earns 5 points. Playing the highest trump of the hand earns 5 more.",
         "If you bid 20 and win 25, add 25 to your score. If you bid 20 and win only 15, subtract 20 from your score.",
-        "The first side to 120 wins. The bidding team wins if it reaches 120. If both defending teams reach 120, higher score wins. An exact tie goes to the first tied pair clockwise from the bidder.",
+        "Reach 120 to win. If the bidder’s side reaches 120 it wins even if another side finishes higher. Otherwise the highest score wins. Tied leaders at 120 or more keep playing with just those sides until one wins.",
       ],
     },
   ],

@@ -386,10 +386,10 @@ export default function WaitingRoom() {
                           : "Open seat"}
                       </strong>
                       <small>
-                        {room.gameType === "forty-fives" && room.maxPlayers > 2
+                        {room.gameType === "forty-fives" && room.maxPlayers > teamCount
                           ? "Team " + "ABC"[i % teamCount] +
                             (i % teamCount === me.seatIndex % teamCount ? " · Your team" : "")
-                          : "Seat " + (i + 1)}
+                          : room.gameType === "forty-fives" && room.maxPlayers % 2 ? "Cut-throat · Solo" : "Seat " + (i + 1)}
                       </small>
                     </div>
                     {p && (

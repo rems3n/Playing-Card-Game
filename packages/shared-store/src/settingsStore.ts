@@ -34,6 +34,8 @@ export const CARD_BACK_DESIGNS: CardBackDesign[] = [
 ];
 
 interface SettingsStore {
+  auctionHints: boolean;
+  setAuctionHints: (value: boolean) => void;
   tableColor: TableColor;
   cardBack: CardBackDesign;
   setTableColor: (color: TableColor) => void;
@@ -43,6 +45,8 @@ interface SettingsStore {
 export const useSettingsStore = create<SettingsStore>()(
   persist(
     (set) => ({
+      auctionHints: false,
+      setAuctionHints: (auctionHints) => set({ auctionHints }),
       tableColor: TABLE_COLORS[0],
       cardBack: CARD_BACK_DESIGNS[0],
       setTableColor: (color) => set({ tableColor: color }),

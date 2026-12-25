@@ -1,4 +1,5 @@
 "use client";
+import { auctionTeamCount } from "@card-game/shared-types";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ReadingSize } from "@/components/ReadingSize";
@@ -164,7 +165,7 @@ function GameHistory() {
               game.gameType === "seven-six" &&
               game.myScore === best &&
               game.finalScores.filter((score) => score === best).length > 1;
-            const teams = game.config?.teamCount === 3 ? 3 : 2;
+            const teams = auctionTeamCount(game.finalScores.length, game.config?.teamCount ?? 2);
             const won =
               game.gameType === "forty-fives" && game.winnerSeat != null
                 ? game.winnerSeat >= 0 &&

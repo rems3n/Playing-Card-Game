@@ -81,12 +81,10 @@ export class RoomService {
     config: Partial<GameConfig>,
     player: RoomPlayer,
   ) {
-    // Each game has its own table sizes: Forty-Fives is played by two, four
-    // or six, Seven-Six by two to seven, Hearts and Spades by four exactly,
-    // Rummy by two to six.
+    // Odd Auction 45s tables use cut-throat scoring.
     const seats: Partial<Record<GameType, number[]>> = {
       [GameType.SevenSix]: [2, 3, 4, 5, 6, 7],
-      [GameType.FortyFives]: [2, 4, 6],
+      [GameType.FortyFives]: [2, 3, 4, 5, 6, 7],
       [GameType.Backgammon]: [2],
       [GameType.Hearts]: [4],
       [GameType.Spades]: [4],
@@ -115,7 +113,7 @@ export class RoomService {
       !Number.isInteger(targetScore) ||
       targetScore < 0 ||
       targetScore > 1000 ||
-      (fortyFives && (targetScore < 1 || targetScore > 200))
+      (fortyFives && (targetScore < 1 || targetScore > 200 || (maxPlayers % 2 === 1 && targetScore !== 120)))
     )
       throw new Error("Invalid target score");
     // Empty seats are filled with bots at the level the host chose.

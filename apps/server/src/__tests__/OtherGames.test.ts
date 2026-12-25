@@ -112,7 +112,8 @@ describe("rooms for the other games", () => {
     await expect(rooms().create(GameType.Spades, {}, host)).resolves.toMatchObject({ maxPlayers: 4, config: { targetScore: 500 } });
     await expect(rooms().create(GameType.Rummy, { maxPlayers: 6 }, host)).resolves.toMatchObject({ maxPlayers: 6 });
     await expect(rooms().create(GameType.Rummy, { maxPlayers: 7 }, host)).rejects.toThrow("Invalid player count");
-    await expect(rooms().create(GameType.FortyFives, { maxPlayers: 3 }, host)).rejects.toThrow("Invalid player count");
+    for (const maxPlayers of [3,5,7]) await expect(rooms().create(GameType.FortyFives, { maxPlayers }, host)).resolves.toMatchObject({maxPlayers});
+    await expect(rooms().create(GameType.FortyFives, { maxPlayers: 8 }, host)).rejects.toThrow("Invalid player count");
   });
 
   it("keeps the bot level the host chose, and rejects one that is not a level", async () => {

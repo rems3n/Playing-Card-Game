@@ -30,11 +30,11 @@ describe("Auction to 120", () => {
     const two: Card = { rank: 2, suit };
     const three: Card = { rank: 3, suit };
 
-    it("reverses only the plain numbers and keeps the special trumps on top", () => {
+    it("reverses black numbers in and out of trump and keeps the special trumps on top", () => {
       const plain = [13, 12, 11, 14, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((rank) =>
         strength({ rank, suit }, Suit.Hearts, true),
       );
-      const trump = [5, 11, 14, 13, 12, 10, 9, 8, 7, 6, 4, 3, 2].map((rank) =>
+      const trump = [5, 11, 14, 13, 12, 2, 3, 4, 6, 7, 8, 9, 10].map((rank) =>
         strength({ rank, suit }, suit, true),
       );
       trump.splice(2, 0, strength({ rank: 14, suit: Suit.Hearts }, suit, true));
@@ -57,14 +57,14 @@ describe("Auction to 120", () => {
         s.players[other].hand = [three];
         game.playCard(leader, two);
         game.playCard(other, three);
-        const winner = isTrump ? other : leader;
+        const winner = leader;
         expect(s.players[winner].tricksWon).toBe(1);
         const restored = table(2);
         restored.restore(JSON.parse(JSON.stringify(game.serialize())));
         const view = restored.getVisibleState(leader);
-        expect(view.highTrumpSeat).toBe(isTrump ? other : undefined);
-        expect(view.highTrumpCard).toEqual(isTrump ? three : undefined);
-        expect(view.roundScores[other]).toBe(isTrump ? 10 : 0);
+        expect(view.highTrumpSeat).toBe(isTrump ? leader : undefined);
+        expect(view.highTrumpCard).toEqual(isTrump ? two : undefined);
+        expect(view.roundScores[other]).toBe(0);
       },
     );
     it("rebuilds a live bonus from an older save without awarding the current trick early", () => {
@@ -78,7 +78,7 @@ describe("Auction to 120", () => {
       s.players[other].hand = [three, ten];
       game.playCard(leader, two);
       game.playCard(other, three);
-      game.playCard(other, ten);
+      game.playCard(leader, { rank: 4, suit });
       const old = {
         ...game.serialize(),
         highTrump: undefined,
@@ -87,12 +87,12 @@ describe("Auction to 120", () => {
       };
       const restored = table(2);
       restored.restore(JSON.parse(JSON.stringify(old)));
-      expect(restored.getVisibleState(leader).highTrumpCard).toEqual(three);
-      restored.playCard(leader, { rank: 4, suit });
-      expect(restored.getVisibleState(leader).highTrumpCard).toEqual(ten);
+      expect(restored.getVisibleState(leader).highTrumpCard).toEqual(two);
+      restored.playCard(other, ten);
+      expect(restored.getVisibleState(leader).highTrumpCard).toEqual(two);
     });
   });
-  it.each([2, 4, 6])(
+  it.each([2, 3, 4, 5, 6, 7])(
     "completes a match at %i seats without duplicate cards or hidden information",
     (count) => {
       let seed = count;
@@ -104,7 +104,7 @@ describe("Auction to 120", () => {
         s = game.getState();
       for (let n = 0; n < 200; n++) {
         const dealer = bid(game),
-          min = count === 6 ? 2 : 1,
+          min = Math.max(1, count - 4),
           other = (dealer + 1) % count;
         expect(s.phase).toBe(Phase.Drawing);
         expect(game.getVisibleState(dealer).kitty).toEqual(
@@ -163,7 +163,8 @@ describe("Auction to 120", () => {
     game.getState().scores = [125,130,100,125,130,100];
     expect(game.getWinnerSeat()).toBe(1);
     game.getState().scores = [125,125,100,125,125,100];
-    expect(game.getWinnerSeat()).toBe(0);
+    expect(game.isGameOver()).toBe(false);
+    expect(game.getWinnerSeat()).toBe(-1);
   });
 
   it("keeps six-seat score ownership through reconnects, including older games", () => {
@@ -233,4 +234,50 @@ describe("Auction to 120", () => {
     );
     expect(game.getWinnerSeat()).toBe(dealer % 2);
   });
+});
+
+it("only the lead controls reneging, even after the five is played", () => {
+  const game = table(), state = game.getState(), off = { suit: Suit.Spades, rank: 9 };
+  state.trumpSuit = Suit.Clubs;
+  const club = (rank:number) => ({ suit: Suit.Clubs, rank });
+  for (const special of [club(5), club(11), { suit: Suit.Hearts, rank: 14 }]) {
+    state.players[2].hand = [special, off];
+    state.currentTrick = [{seatIndex:0, card:club(2)}];
+    expect(game.isLegalMove(2,off)).toBe(true);
+    if (special.rank !== 5) {
+      state.currentTrick.push({seatIndex:1,card:club(5)});
+      expect(game.isLegalMove(2,off)).toBe(true);
+      state.currentTrick.reverse();
+      expect(game.isLegalMove(2,off)).toBe(false);
+    }
+  }
+});
+it("ties two defenders, restores the playoff and deals only to the finalists", () => {
+  const game = table(6), state = game.getState(), bidder = bid(game);
+  for (const p of state.players) game.keep(p.seatIndex,p.hand.slice(0,5),0);
+  const out = bidder % 3;
+  const finalists = [0,1,2].filter(i => i !== out);
+  state.players.forEach((p,i) => {
+    p.hand = [{suit: Suit.Clubs,rank: [5,2,3,4,6,7][i]}];
+    state.scores[i] = i % 3 === out ? 0 : i % 3 === 0 ? 110 : 120;
+  });
+  while (state.phase === Phase.Playing) game.playCard(state.currentPlayerSeat, state.players[state.currentPlayerSeat].hand[0]);
+  expect(state.phase).toBe(Phase.RoundScoring);
+  expect(state.playoffTeams).toEqual(finalists);
+  const restored = table(6);
+  restored.restore(JSON.parse(JSON.stringify(game.serialize())));
+  restored.startNextRound();
+  const s = restored.getState(), next = bid(restored);
+  expect(next % 3).not.toBe(out);
+  expect(s.players[out].hand).toHaveLength(0);
+  expect(() => restored.keep(out, [], 1)).toThrow();
+  for (const p of s.players) if (p.hand.length) restored.keep(p.seatIndex,p.hand.slice(0,5),1);
+  for (let i=0;i<20;i++) {
+    expect(s.currentPlayerSeat%3).not.toBe(out);
+    restored.playCard(s.currentPlayerSeat,restored.getLegalMoves(s.currentPlayerSeat)[0]);
+  }
+  expect(s.phase).toBe(Phase.GameOver);
+  expect(s.scores[out]).toBe(-15);
+  expect(s.auctionStats?.reduce((n,p)=>n+p.tricks,0)).toBe(6);
+  expect(s.auctionStats?.[bidder].contracts).toBe(1);
 });

@@ -8,9 +8,7 @@ import { Rank, Suit, type Card } from "@card-game/shared-types";
  *  1. The 5 of trump, the jack of trump and the ace of hearts are the top three
  *     trumps, in that order, whatever the trump suit is. The ace of hearts is
  *     trump even when hearts are not.
- *  2. In a plain suit, low numbers win in black and high numbers win in red.
- *     Auction to 120 ranks the remaining trumps high to low in all four suits.
- *     Older tables keep the original low-to-high order for black trumps.
+ *  2. Low numbers win in black and high numbers win in red, including trump.
  */
 const RED = new Set<Suit>([Suit.Hearts, Suit.Diamonds]);
 export const isRed = (suit: Suit) => RED.has(suit);
@@ -34,7 +32,7 @@ export function effectiveSuit(card: Card, trump: Suit): Suit {
  * Trump, strongest first. Built rather than hard-coded per suit so the two
  * rules above stay visible.
  */
-export function trumpOrder(trump: Suit, auction120 = false): Card[] {
+export function trumpOrder(trump: Suit, _auction120 = false): Card[] {
   const order: Card[] = [
     { rank: Rank.Five, suit: trump },
     { rank: Rank.Jack, suit: trump },
@@ -58,7 +56,7 @@ export function trumpOrder(trump: Suit, auction120 = false): Card[] {
     Rank.Two,
   ];
   const ordered =
-    auction120 || isRed(trump) ? numerals : [...numerals].reverse();
+    isRed(trump) ? numerals : [...numerals].reverse();
   for (const rank of ordered) order.push({ rank, suit: trump });
   return order;
 }

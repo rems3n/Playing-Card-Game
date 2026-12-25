@@ -21,6 +21,7 @@ import {
 } from "@card-game/game-engine";
 import {
   createAIPlayer,
+  fortyFivesPlayCard,
   type AIPlayer,
   findMelds,
   chooseDrawSource,
@@ -632,6 +633,8 @@ export class GameService {
     const room = await this.ensureLoaded(gameId);
     if (!room) throw new Error("Game not found");
     const live = room.engine.getVisibleState(seatIndex);
+    if (room.engine instanceof FortyFivesEngine && live.legalMoves.length && live.phase === GamePhase.Playing)
+      live.suggestedCard = fortyFivesPlayCard(live);
     const meta = {
       replaceAfter: room.replaceAfter ?? {},
       serverTime: Date.now(),
@@ -849,7 +852,7 @@ export class GameService {
       const engine = room.engine;
       for (const seat of room.aiPlayers.keys()) {
         const view = engine.getVisibleState(seat);
-        if (view.myKeep || view.phase !== GamePhase.Drawing) continue;
+        if (!view.myHand.length || view.myKeep || view.phase !== GamePhase.Drawing) continue;
         const trump = state.trumpSuit!;
         const sorted = [...view.myHand].sort(
           (a, b) => strength(b, trump, true) - strength(a, trump, true),

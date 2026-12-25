@@ -19,19 +19,10 @@ export default function Home() {
   const [game, setGame] = useState(GameType.FortyFives);
   const [name, setName] = useState("");
   const [count, setCount] = useState(4);
-  // 45s seats two, four or six; the nearest allowed size is used when the
-  // player switches from a Seven-Six table of three, five or seven.
-  const fortyFivesSeats = [2, 4, 6].includes(count)
-    ? count
-    : count < 3
-      ? 2
-      : count < 6
-        ? 4
-        : 6;
   // Hearts and Spades seat four; Rummy two to six; the rest as chosen.
   const seatChoices = game === GameType.Backgammon ? [2] :
     game === GameType.FortyFives
-      ? [2, 4, 6]
+      ? [2, 3, 4, 5, 6, 7]
       : game === GameType.Hearts || game === GameType.Spades
         ? [4]
         : game === GameType.Rummy
@@ -39,7 +30,7 @@ export default function Home() {
           : [2, 3, 4, 5, 6, 7];
   const seats =
     game === GameType.FortyFives
-      ? fortyFivesSeats
+      ? count
       : seatChoices.includes(count)
         ? count
         : seatChoices.includes(4)
@@ -185,7 +176,7 @@ export default function Home() {
           ) : game === GameType.Backgammon ? (
             <span>2 players · Bear off all 15 checkers first</span>
           ) : game === GameType.FortyFives ? (
-            <span>Kitty & draw · First to 120</span>
+            <span>{seats % 2 ? "Cut-throat · Every player for themselves" : "Kitty & draw · First to 120"}</span>
           ) : game === GameType.SevenSix ? (
             <span>7 cards down to 1 and back · 13 hands</span>
           ) : (
@@ -280,7 +271,7 @@ export default function Home() {
                   >
                     {seatChoices.map((n) => (
                       <option value={n} key={n}>
-                        {n} players{game === GameType.FortyFives && n === 6 ? " · 3 pairs" : ""}
+                        {n} players{game !== GameType.FortyFives ? "" : n % 2 ? " · Cut-throat" : n === 6 ? " · 3 pairs" : n === 4 ? " · 2 pairs" : ""}
                       </option>
                     ))}
                   </select>

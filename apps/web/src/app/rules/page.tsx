@@ -15,7 +15,7 @@ const GAMES = [
     type: "forty-fives" as const,
     title: "Auction 45s",
     tagline: "Bid for trump, then take the tricks",
-    players: "2, 4 or 6 players",
+    players: "2–7 players · Cut-throat with 3, 5 or 7",
     difficulty: "Bidding and partnerships",
     color: "var(--accent-green)",
     icon: "45",

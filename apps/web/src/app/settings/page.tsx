@@ -4,12 +4,16 @@ import { useSettingsStore, TABLE_COLORS, CARD_BACK_DESIGNS } from '@card-game/sh
 import { CardBack } from '@/components/game/PlayingCard';
 
 export default function SettingsPage() {
-  const { tableColor, setTableColor, cardBack, setCardBack } = useSettingsStore();
+  const { auctionHints, setAuctionHints, tableColor, setTableColor, cardBack, setCardBack } = useSettingsStore();
 
   return (
     <div className="max-w-2xl mx-auto p-6 h-full overflow-y-auto">
       <h1 className="text-2xl font-bold mb-6">Settings</h1>
 
+      <label className="flex items-center gap-3 mb-6">
+        <input type="checkbox" checked={auctionHints} onChange={e => setAuctionHints(e.target.checked)} />
+        Auction 45s · Show an orange line under the suggested play
+      </label>
       {/* Table Color */}
       <div className="bg-[var(--bg-secondary)] rounded-lg border border-[var(--border-subtle)] p-5 mb-4">
         <h2 className="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-4">

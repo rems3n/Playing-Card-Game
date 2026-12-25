@@ -471,6 +471,33 @@ describe("Auction 45s on a phone", () => {
     return view;
   }
 
+  it("defaults to no markers and only marks the server suggestion when enabled", () => {
+    const low = {rank:10, suit:Suit.Spades};
+    showTable({myHand:[card,low], legalMoves:[card,low], suggestedCard:low});
+    expect(document.querySelector(".ca-gold")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name:"Table menu"}));
+    const toggle = screen.getByLabelText(/Show suggested play/);
+    fireEvent.click(toggle);
+    expect(document.querySelectorAll(".ca-gold")).toHaveLength(1);
+    expect(document.querySelector(".ca-gold")?.parentElement?.getAttribute("aria-label")).toContain("10 of Spades");
+    fireEvent.click(toggle);
+  });
+  it("keeps the playable hand available while chat is docked", () => {
+    showTable();
+    fireEvent.click(screen.getByRole("button", {name:"Chat"}));
+    expect(document.querySelector(".ca-chat-slot .ca-log")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Ace of Spades, trump"}));
+    expect(screen.getByRole("button",{name:"Play Ace of Spades"})).toBeTruthy();
+  });
+  it("names the actual solo winner and shows per-player results", () => {
+    const players = initial().players.slice(0,3);
+    showTable({players, phase: GamePhase.GameOver, winnerSeat:2, scores:[45,125,120],
+      auctionStats:players.map(()=>({tricks:13, high:2, contracts:6, made:4}))});
+    expect(screen.getByRole("heading",{name:/2 won/})).toBeTruthy();
+    expect(screen.getAllByText("4/6")).toHaveLength(3);
+  });
+
   function sixSeats(): Partial<VisibleGameState> {
     return {
       config: { gameType: GameType.FortyFives, maxPlayers: 6, teamCount: 3, targetScore: 120 },
@@ -553,7 +580,7 @@ describe("Auction 45s on a phone", () => {
       scores: [50, 60, 50, 60],
     });
     const scores = screen.getByRole("button", {
-      name: /^Scores, Us hand 10 game 60, Them hand 10 game 50/,
+      name: /^Scores, Us B hand 10 game 60, A hand 10 game 50/,
     });
     expect(
       screen.getByRole("img", {
@@ -564,7 +591,7 @@ describe("Auction 45s on a phone", () => {
     const table = within(
       screen.getByRole("table", { name: "Hand points by player" }),
     );
-    expect(table.getByRole("row", { name: "Us 2 10" })).toBeTruthy();
+    expect(table.getByRole("row", { name: "Us B 2 10" })).toBeTruthy();
     expect(table.getByRole("row", { name: /Player 0 .*1 10/ })).toBeTruthy();
     const state = useGameStore.getState().gameState!;
     receive({
@@ -575,12 +602,12 @@ describe("Auction 45s on a phone", () => {
       highTrumpSeat: 3,
       highTrumpCard: { ...card, rank: 5 },
     });
-    expect(table.getByRole("row", { name: "Us 3 20" })).toBeTruthy();
+    expect(table.getByRole("row", { name: "Us B 3 20" })).toBeTruthy();
     expect(table.getByRole("row", { name: /Player 0 .*1 5/ })).toBeTruthy();
     expect(table.getByRole("row", { name: /Player 3 .*2 15/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to table" }));
     expect(scores.getAttribute("aria-label")).toContain(
-      "Us hand 20 game 60, Them hand 5 game 50",
+      "Us B hand 20 game 60, A hand 5 game 50",
     );
     receive({
       ...state,
@@ -590,7 +617,7 @@ describe("Auction 45s on a phone", () => {
       highTrumpCard: undefined,
     });
     expect(scores.getAttribute("aria-label")).toContain(
-      "Us hand 0 game 60, Them hand 0 game 50",
+      "Us B hand 0 game 60, A hand 0 game 50",
     );
   });
 
@@ -671,7 +698,7 @@ describe("Auction 45s on a phone", () => {
     expect(transport.emit).toHaveBeenCalledExactlyOnceWith("game:keep", {
       gameId: "test-game",
       roundNumber: 0,
-      cards: [5, 10, 8, 7, 6].map((rank) => ({ rank, suit: Suit.Spades })),
+      cards: [5, 2, 3, 4, 6].map((rank) => ({ rank, suit: Suit.Spades })),
     });
   });
 

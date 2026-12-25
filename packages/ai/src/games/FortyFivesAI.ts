@@ -108,7 +108,16 @@ export function fortyFivesPlayCard(state: VisibleGameState): Card {
 
   if (!state.currentTrick.length) {
     const trumps = legal.filter((card) => isTrump(card, trump));
-    if (trumps.length) return by(trumps, "high");
+    if (trumps.length) {
+      const high = by(trumps, "high");
+      // Cash a master. With a higher trump unaccounted for, lead a plain
+      // winner or draw it out cheaply instead of offering up the jack.
+      if (!state.playedCards || trumpOrder(trump).every(c =>
+        power(c) <= power(high) || state.playedCards!.some(p => power(p.card) === power(c))
+      )) return high;
+      const plain = legal.filter(c => !isTrump(c, trump));
+      return plain.length ? by(plain, "high") : by(trumps, "low");
+    }
     return by(legal, "high");
   }
 

@@ -51,6 +51,7 @@ export function imagine(state: VisibleGameState, hands: Card[][]): FortyFivesEng
   const blank = engine.getState();
   const full: GameState = {
     ...blank,
+    playoffTeams: state.playoffTeams,
     config: { ...blank.config, ...state.config },
     phase: GamePhase.Playing,
     players: blank.players.map((player, seat) => ({
@@ -140,6 +141,7 @@ function pointsWithTrump(state: VisibleGameState, hands: Card[][], trump: Suit):
   const blank = engine.getState();
   const full: GameState = {
     ...blank,
+    playoffTeams: state.playoffTeams,
     config: { ...blank.config, ...state.config },
     phase: GamePhase.Playing,
     players: blank.players.map((player, seat) => ({ ...player, hand: hands[seat], tricksWon: 0 })),

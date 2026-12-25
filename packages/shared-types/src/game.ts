@@ -102,7 +102,8 @@ export interface CompletedTrick extends TrickResult {
 // ── Game state ──
 
 /** Seats opposite one another are partners. Saved two-team tables retain their format. */
-export function auctionTeamCount(seats: number, saved?: number): 2 | 3 {
+export function auctionTeamCount(seats: number, saved?: number): number {
+  if (seats % 2 && seats >= 3) return seats;
   return seats === 6 && saved !== 2 ? 3 : 2;
 }
 
@@ -111,11 +112,16 @@ export interface GameConfig {
   maxPlayers: number;
   targetScore: number;
   /** Auction 45s stores the partnership format alongside scores for replays. */
-  teamCount?: 2 | 3;
+  teamCount?: number;
   aiDifficulty?: AIDifficulty;
 }
 
-export interface GameState {
+export interface AuctionProgress {
+  playoffTeams?: number[];
+  auctionStats?: { tricks: number; high: number; contracts: number; made: number }[];
+}
+
+export interface GameState extends AuctionProgress {
   gameId: string;
   gameType: GameType;
   phase: GamePhase;
@@ -164,7 +170,8 @@ export interface BackgammonState {
   canUndo: boolean;
   last: string;
 }
-export interface VisibleGameState {
+export interface VisibleGameState extends AuctionProgress {
+  suggestedCard?: Card;
   backgammon?: BackgammonState;
   gameId: string;
   gameType: GameType;

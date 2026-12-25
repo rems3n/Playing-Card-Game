@@ -106,9 +106,10 @@ describe("the 45s playout", () => {
     view.trumpSuit = Suit.Diamonds;
     expect(fortyFivesPlayCard(view)).toEqual(two);
     view.trumpSuit = suit;
+    // With stronger trumps out, draw them with the weaker card.
     expect(fortyFivesPlayCard(view)).toEqual(three);
     view.playedCards = [{seatIndex: 0, card: two}, {seatIndex: 1, card: three}];
-    expect(imagine(view, [[], []]).getHighTrumpSeat()).toBe(1);
+    expect(imagine(view, [[], []]).getHighTrumpSeat()).toBe(0);
   });
 
   it("chooses at least as well as the simple line, without wasting the five", () => {
@@ -223,4 +224,22 @@ describe("the Seven-Six playout", () => {
     const view = engine.getVisibleState(seat);
     expect(view.legalMoves).toContainEqual(chooseSevenSixCard(view, 20));
   });
+});
+
+it("saves the jack on a losing trick, takes a cheap win and protects a partner", () => {
+  const v = new FortyFivesEngine("tips", {maxPlayers:4, targetScore:120}).getVisibleState(0);
+  v.trumpSuit = Suit.Spades;
+  const trump = (rank:Rank) => card(rank,Suit.Spades);
+  const jack = trump(Rank.Jack), cheap = card(Rank.Two,Suit.Diamonds);
+  v.legalMoves = [jack,cheap];
+  v.currentTrick = [{seatIndex:1,card:trump(Rank.Three)},{seatIndex:2,card:trump(Rank.Five)}];
+  expect(fortyFivesPlayCard(v)).toEqual(cheap);
+  v.currentTrick[1].seatIndex = 3;
+  expect(fortyFivesPlayCard(v)).toEqual(cheap);
+  v.currentTrick.pop();
+  v.legalMoves = [jack,trump(Rank.Two)];
+  expect(fortyFivesPlayCard(v)).toEqual(trump(Rank.Two));
+  v.currentTrick[0].seatIndex = 2;
+  v.legalMoves = [jack,cheap];
+  expect(fortyFivesPlayCard(v)).toEqual(cheap);
 });

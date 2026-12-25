@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { useSettingsStore } from "@card-game/shared-store";
 import { useTable } from "./useTable";
 import { suitName, rank, id, cardName, red, Pip, Face } from "./TableCards";
 import {
@@ -18,6 +19,9 @@ const signed = (n: number) => (n > 0 ? "+" + n : n);
 // Clockwise from the viewer. In a four-player game the partner is across the table.
 const seats: Record<number, string[]> = {
   2: ["south", "north"],
+  3: ["south", "north-west", "north-east"],
+  5: ["south", "south-west", "north-west", "north-east", "south-east"],
+  7: ["south", "south-west", "north-west", "north-left", "north-right", "north-east", "south-east"],
   4: ["south", "west", "north", "east"],
   6: ["south", "south-west", "north-west", "north", "north-east", "south-east"],
 };
@@ -79,11 +83,17 @@ export function AuctionTable({
   const us = team(me);
   const sides = Array.from({ length: count }, (_, i) => team(us + i));
   const mySide = (seat: number) => team(seat) === us;
-  const teams = players.length > 2;
-  const label = (seat: number) => count === 3
+  const teams = players.length > count;
+  const solo = !teams && count > 2;
+  const stillIn = (i: number) => !s.playoffTeams || s.playoffTeams.includes(team(i));
+  const watching = !stillIn(me);
+  const label = (seat: number) => solo ? seatName(seat) : teams
     ? (mySide(seat) ? "Us " : "") + "ABC"[team(seat)]
-    : mySide(seat) ? (teams ? "Us" : "You") : teams ? "Them" : "Rival";
-  const tableName = (i: number) => (count === 3 ? "ABC"[team(i)] + " · " : "") + seatName(i);
+    : mySide(seat) ? "You" : "Rival";
+  const tableName = (i: number) => (teams ? "ABC"[team(i)] + " · " : "") + seatName(i);
+  const partner = players.find(p => p.seatIndex !== me && mySide(p.seatIndex));
+  const { auctionHints, setAuctionHints } = useSettingsStore();
+  const [chatHost, setChatHost] = useState<HTMLDivElement | null>(null);
   const marker = trump && (
     <strong className="ca-called" role="img" aria-label={"Trump " + suitName[trump]}>
       <span className={red(trump) ? "ca-red" : ""}><Pip suit={trump} /></span>
@@ -93,8 +103,8 @@ export function AuctionTable({
   const isTrump = (c: Card) => trump && (trump === c.suit || id(c) === "A♥");
   const min = s.minKeep ?? 1;
   const recommended = s.myHand.filter((c) => isTrump(c) || c.rank === 13);
-  // Every suit uses this descending order when trump. A♥ always comes third.
-  const trumpRanks = [5, 11, "A♥", 14, 13, 12, 10, 9, 8, 7, 6, 4, 3, 2];
+  const numbers = trump && !red(trump) ? [2,3,4,6,7,8,9,10] : [10,9,8,7,6,4,3,2];
+  const trumpRanks = [5, 11, "A♥", 14, 13, 12, ...numbers];
   const top = (c: Card) => trumpRanks.indexOf(id(c) === "A♥" ? "A♥" : c.rank);
   const defaults = [
     ...recommended.filter(isTrump).sort((a, b) => top(a) - top(b)),
@@ -139,7 +149,7 @@ export function AuctionTable({
             <div
               key={i}
               data-seat={place}
-              data-team={mySide(i)}
+              data-team={mySide(i)} data-side={teams ? team(i) : undefined} data-out={!stillIn(i)}
               data-active={active}
               className={wins ? "ca-seat-card ca-won" : "ca-seat-card"}
               role="img"
@@ -155,7 +165,7 @@ export function AuctionTable({
                 .join(", ")}
             >
               <span className="ca-seat-label">
-                <span className="ca-name">{tableName(i)}</span>
+                <span className="ca-name">{stillIn(i) ? tableName(i) : "Out · " + seatName(i)}</span>
                 <span className="ca-seat-tally" data-empty={points === 0}>
                   <svg
                     viewBox="0 0 18 18"
@@ -201,9 +211,8 @@ export function AuctionTable({
     ? teams
       ? "Your team won!"
       : "You won!"
-    : teams
-      ? count === 3 && s.winnerSeat !== undefined ? "Team " + label(s.winnerSeat) + " won" : "Other team won"
-      : seatName(sides[1]) + " won";
+    : s.winnerSeat === undefined ? "Game over" :
+      (teams ? "Team " + label(s.winnerSeat) : seatName(s.winnerSeat)) + " won";
   function cue() {
     if (review && last) return seatName(last.winningSeat) + " won the trick";
     if (!mine) return seatName(turn) + " to play";
@@ -216,6 +225,7 @@ export function AuctionTable({
     );
   }
   function prompt() {
+    if (draw && watching) return "Playoff";
     if (draw) return s.myKeep ? "Cards saved" : "Choose cards to keep";
     if (bidder !== undefined)
       return mine ? "Choose trump" : seatName(turn) + " picks trump";
@@ -229,14 +239,14 @@ export function AuctionTable({
       ? (s.legalBids ?? [])
       : (s.legalTrumpCalls ?? []).filter((x) => x !== "pass");
   return (
-    <div className="auction" data-teams={count} data-phase={phase} data-round={roundNumber + 1}>
+    <div className="auction" data-teams={count} data-solo={solo} data-phase={phase} data-round={roundNumber + 1}>
       <div className="ca-table">
         <header>
           <button onClick={() => setMenu(true)} aria-label="Table menu">
             Menu
           </button>
           <button
-            className={count === 3 ? "ca-pairs" : atTrick ? "ca-live-score" : "ca-score"}
+            className={count >= 3 ? "ca-pairs" : atTrick ? "ca-live-score" : "ca-score"}
             aria-label={
               "Scores, " +
               sides
@@ -253,7 +263,7 @@ export function AuctionTable({
             aria-haspopup="dialog"
             onClick={() => setScoresOpen(true)}
           >
-            {count === 3 ? sides.map(side => (
+            {solo ? <span>You {s.scores[me]} · Scores</span> : count === 3 ? sides.map(side => (
               <span key={side}>
                 <b>{label(side)} {s.scores[side]}</b>
                 {atTrick && <small>Hand {pointsWon(side)}</small>}
@@ -282,6 +292,7 @@ export function AuctionTable({
           <TableChat
             gameId={gameId}
             me={me}
+            dock={chatHost}
             yourTurn={mine || (draw && !s.myKeep)}
           />
         </header>
@@ -308,12 +319,22 @@ export function AuctionTable({
             )}
           </div>
         )}
+        {!finished && (s.playoffTeams || partner || solo) && (
+          <div className="ca-roster" data-side={teams ? us : undefined}>
+            {s.playoffTeams ? (watching ? "Watching playoff · " : "Playoff · ") + s.playoffTeams.map(label).join(" vs ") :
+             partner ? "Team " + "ABC"[us] + " · You + " + name(partner.seatIndex) :
+             "Cut-throat · " + players.length + " solo players"}
+          </div>
+        )}
         {warnings}
         <div data-video-slot="" />
         <div className="ca-body" data-finished={finished}>
           <div className="ca-center">
             {finished ? (
               <section className="ca-slip" aria-label="Hand results">
+                {over && <div className="ca-confetti" aria-hidden="true">
+                  {Array.from({length:36}, (_,i) => <i key={i} style={{left:(i*47%100)+"%", animationDelay:(i%9)*0.13+"s"}} />)}
+                </div>}
                 <div className="ca-slip-title" role="status">
                   <small>
                     Hand {roundNumber + 1}
@@ -329,7 +350,7 @@ export function AuctionTable({
                 <div className="ca-changes">
                   {sides.map((i) => (
                     <div key={i}>
-                      <strong>{label(i)}</strong>
+                      <strong>{label(i)} · {s.scores[i]}</strong>
                       <b data-loss={s.roundScores[i] < 0}>
                         {signed(s.roundScores[i])}
                       </b>
@@ -353,9 +374,20 @@ export function AuctionTable({
                     <b>+5</b>
                   </div>
                 )}
-                {over && bidder !== undefined && s.scores[bidder] >= 120 &&
+                {over && bidder !== undefined && !missed && s.scores[bidder] >= 120 &&
                   sides.filter(side => s.scores[side] >= 120).length > 1 && (
-                  <p>The bidding team reached 120 and wins the tiebreak.</p>
+                  <p>The bidding side reached 120 and wins the tiebreak.</p>
+                )}
+                {scoring && s.playoffTeams && <p>Tied at {s.scores[s.playoffTeams[0]]} · Only {s.playoffTeams.map(label).join(" and ")} play on.</p>}
+                {over && s.auctionStats && (
+                  <table className="ca-final">
+                    <caption>Game summary · {roundNumber+1} hands</caption>
+                    <thead><tr><th>Player</th><th>Tricks</th><th>High trump</th><th>Bids made</th></tr></thead>
+                    <tbody>{sides.flatMap(side => players.filter(p => team(p.seatIndex) === side).map(p => {
+                      const i = p.seatIndex, row = s.auctionStats![i];
+                      return <tr key={i}><th>{tableName(i)}</th><td>{row.tricks}</td><td>{row.high}</td><td>{row.made}/{row.contracts}</td></tr>;
+                    }))}</tbody>
+                  </table>
                 )}
                 {over && saved === false && (
                   <button onClick={() => socket.emit("game:join", { gameId })}>
@@ -385,7 +417,7 @@ export function AuctionTable({
                       return (
                         <span data-current={i === turn} key={i}>
                           {tableName(i)}{" "}
-                          <b>{bid == null ? "…" : bid < 0 ? "Pass" : bid}</b>
+                          <b>{!stillIn(i) ? "Out" : bid == null ? "…" : bid < 0 ? "Pass" : bid}</b>
                         </span>
                       );
                     })}
@@ -428,10 +460,10 @@ export function AuctionTable({
                 )}
                 {draw && (
                   <p>
-                    {s.myKeep
+                    {watching ? "Finalists are drawing" : s.myKeep
                       ? (s.keptSeats?.length ?? 0) +
                         " of " +
-                        players.length +
+                        players.filter(p => stillIn(p.seatIndex)).length +
                         " ready"
                       : "Keep " +
                         min +
@@ -450,6 +482,7 @@ export function AuctionTable({
                 aria-label="Your hand"
               >
                 {s.myHand.map((c, i) => {
+                  const hinted = auctionHints && mine && play && s.suggestedCard && id(s.suggestedCard) === id(c);
                   const chosen = draw
                     ? keep.some((k) => id(k) === id(c))
                     : value === id(c);
@@ -463,7 +496,7 @@ export function AuctionTable({
                         cardName(c) +
                         (draw ? (chosen ? ", keep" : ", discard") : "") +
                         (isTrump(c) ? ", trump" : "") +
-                        (i >= 5 ? ", kitty" : "")
+                        (i >= 5 ? ", kitty" : "") + (hinted ? ", suggested" : "")
                       }
                       disabled={!legal || locked}
                       aria-pressed={chosen}
@@ -477,7 +510,7 @@ export function AuctionTable({
                           {chosen ? "✓ Keep" : "Out"}
                         </span>
                       )}
-                      {isTrump(c) && <span className="ca-gold" />}
+                      {hinted && <span className="ca-gold" />}
                     </button>
                   );
                 })}
@@ -513,7 +546,7 @@ export function AuctionTable({
               >
                 Deal next hand →
               </button>
-            ) : draw && !s.myKeep ? (
+            ) : draw && !watching && !s.myKeep ? (
               <button
                 className="ca-submit"
                 aria-live="polite"
@@ -592,6 +625,7 @@ export function AuctionTable({
           </div>
         </div>
       </div>
+      <div className="ca-chat-slot" ref={setChatHost} />
       <Dialog
         open={!!previous}
         onClose={() => setPrevious(undefined)}
@@ -708,6 +742,7 @@ export function AuctionTable({
             <button onClick={() => setMenu(false)}>Close</button>
           </header>
           <ReadingSize />
+          <label><input type="checkbox" checked={auctionHints} onChange={e => setAuctionHints(e.target.checked)} />Show suggested play · Orange line</label>
           {atTrick && (
             <p>
               {trump && (

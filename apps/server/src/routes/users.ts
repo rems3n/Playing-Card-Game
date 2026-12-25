@@ -1,3 +1,4 @@
+import { auctionTeamCount } from "@card-game/shared-types";
 import { requireAuth } from "../middleware/auth.js";
 import type { FastifyInstance } from "fastify";
 import { eq, and, ne } from "drizzle-orm";
@@ -64,7 +65,7 @@ export async function userRoutes(fastify: FastifyInstance): Promise<void> {
         if (!gameStats[gt]) gameStats[gt] = { played: 0, wins: 0 };
         gameStats[gt].played++;
         const scores = row.finalScores as number[] | null;
-        const teams = (row.config as { teamCount?: number } | null)?.teamCount === 3 ? 3 : 2;
+        const teams = auctionTeamCount(scores?.length ?? 2, (row.config as { teamCount?: number } | null)?.teamCount ?? 2);
         if (
           gt === "forty-fives" && row.winnerSeat != null
             ? row.winnerSeat >= 0 && row.seat % teams === row.winnerSeat % teams
