@@ -37,7 +37,23 @@ jobs:
           [[ "$HAS_P12" == true ]] || echo "::warning::Missing IOS_CERTIFICATE_P12"
           [[ "$HAS_PASSWORD" == true ]] || echo "::warning::Missing IOS_CERTIFICATE_PASSWORD"
           [[ "$HAS_PROFILE" == true ]] || echo "::warning::Missing IOS_PROFILE"
+  status:
+    if: github.ref == 'refs/heads/feature/cardarena-ios' && startsWith(github.event.head_commit.message, '[ios-status] ')
+    environment: ios-beta
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check Gusty's Cards internal build status
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node ci/testflight-status.mjs
   validate:
+    if: "!startsWith(github.event.head_commit.message, '[ios-status] ')"
     runs-on: macos-26
     timeout-minutes: 35
     steps:
