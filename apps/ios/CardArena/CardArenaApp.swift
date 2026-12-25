@@ -130,6 +130,13 @@ struct Home: View {
   @State var level = "intermediate"
   @State var showRules = false
   @FocusState var editing: Bool
+  private var seatLabel: String {
+    let title = "\(seats) players"
+    guard game == .auction else { return title }
+    if seats % 2 == 1 { return title + " · Cut-throat" }
+    if seats > 2 { return title + " · \(seats / 2) pairs" }
+    return title
+  }
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
@@ -210,7 +217,8 @@ struct Home: View {
                   get: { game.seats.firstIndex(of: seats) ?? 0 }, set: { seats = game.seats[$0] }),
                 in: 0...(game.seats.count - 1)
               ) {
-                Text(game == .auction && seats == 6 ? "6 players · 3 pairs" : "\(seats) players")
+                Text(seatLabel)
+                  .lineLimit(1).minimumScaleFactor(0.78)
                   .font(.headline).monospacedDigit()
               }.padding(.vertical, 6).accessibilityIdentifier("seats")
             }
@@ -319,8 +327,10 @@ struct WaitingRoom: View {
             ).foregroundStyle(Color.pine)
             VStack(alignment: .leading) {
               Text(seat?.displayName ?? "Open seat").font(.headline)
-              if room.gameType == .auction && room.maxPlayers > 2 {
-                Text("Team " + AuctionTeams.letter(team)).font(.caption)
+              if room.gameType == .auction && room.maxPlayers > count {
+                Text("Team " + AuctionTeams.letter(team) + (team == (room.mySeat ?? 0) % count ? " · Your team" : "")).font(.caption)
+              } else if room.gameType == .auction && room.maxPlayers % 2 == 1 {
+                Text("Cut-throat · Solo").font(.caption)
               }
             }
             Spacer()

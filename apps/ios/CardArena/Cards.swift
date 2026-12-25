@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct Hand: View {
+  @AppStorage("auctionHints") private var auctionHints = false
   let game: Match
   @Binding var selected: Card?
   @EnvironmentObject var arena: Arena
@@ -13,10 +14,11 @@ struct Hand: View {
       HStack(spacing: gap) {
         ForEach(game.myHand) { card in
           let legal = game.mine && game.phase == "playing" && game.legalMoves.contains(card)
+          let hinted = game.is45 && auctionHints && legal && game.suggestedCard == card
           let chosen = selected == card
           let face = Face(card: card).frame(width: w, height: w * 1.4)
               .overlay(alignment: .bottom) {
-                if game.isTrump(card) {
+                if game.is45 ? hinted : game.isTrump(card) {
                   Capsule().fill(Color.orange).frame(width: w * 0.65, height: 4).padding(.bottom, 1)
                 }
               }
@@ -27,7 +29,7 @@ struct Hand: View {
               }
               .opacity(game.mine && game.phase == "playing" && !legal ? 0.44 : 1)
               .offset(y: chosen ? -7 : 0)
-          let name = card.spoken + (game.isTrump(card) ? ", trump" : "")
+          let name = card.spoken + (game.isTrump(card) ? ", trump" : "") + (hinted ? ", suggested" : "")
           if game.phase == "bidding" {
             // A hand is a reference during the auction. Disabled buttons dim in SwiftUI.
             face.accessibilityLabel(name).accessibilityIdentifier("bidCard")
@@ -133,7 +135,7 @@ struct BidSurface: View {
           HStack {
             Text(game.tableName(i)).lineLimit(1)
             Spacer(minLength: 2)
-            Text(game.bid(i)).bold()
+            Text(game.isActive(i) ? game.bid(i) : "Out").bold()
           }.font(.subheadline).foregroundStyle(i == game.currentPlayerSeat ? Color.honey : .white)
             .padding(.horizontal, 10).padding(.vertical, 4).background(
               .black.opacity(0.18), in: RoundedRectangle(cornerRadius: 9))
@@ -220,7 +222,7 @@ struct DrawSurface: View {
       }
       Text(game.myKeep == nil ? "Choose cards to keep" : "Cards saved").font(.title2.bold())
       if let kept = game.myKeep {
-        Text("\(game.keptSeats?.count ?? 0) of \(game.players.count) ready")
+        Text("\(game.keptSeats?.count ?? 0) of \(game.players.filter { game.isActive($0.id) }.count) ready")
         HStack { ForEach(kept) { Face(card: $0).frame(maxWidth: 62) } }
       } else {
         Text(game.myHand.count > 5 ? "The + marks your kitty cards." : "Tap to keep or discard.")
@@ -270,6 +272,7 @@ struct DrawSurface: View {
       Spacer(minLength: 0)
     }.onAppear {
       let best = game.myHand.filter { game.isTrump($0) || $0.rank == 13 }
+        .sorted { game.drawRank($0) < game.drawRank($1) }
       let rest = game.myHand.filter { !best.contains($0) }
       keep = Set((best + rest).prefix(min(5, max(minimum, best.count))))
     }
@@ -374,7 +377,7 @@ struct ScoreSheet: View {
     NavigationStack {
       List {
         Section("Hand \(game.roundNumber+1)") {
-          if game.teamCount == 3 {
+          if game.paired {
             ForEach(game.sides, id: \.self) { side in
               let pair = game.players.filter { game.team($0.id) == side }
               Text("Team " + AuctionTeams.letter(side) + " · " + pair.map { game.name($0.id) }.joined(separator: " & "))
@@ -389,7 +392,7 @@ struct ScoreSheet: View {
           if let card = game.trumpCard { Text(card.spoken + " is set aside. No player holds it.") }
           Text(
             game.is45
-              ? "Tricks and high trump are worth 5 each. Totals show team scores."
+              ? (game.paired ? "Tricks and high trump are worth 5 each. Totals show team scores." : "Tricks and high trump are worth 5 each. Totals show individual scores.")
               : "Each player scores 10 plus their exact bid or zero for a miss."
           ).font(.footnote)
         }

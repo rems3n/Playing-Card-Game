@@ -19,8 +19,14 @@ final class ModelTests: XCTestCase {
     }
   }
 
+  func testCutThroatHistory() throws {
+    for count in [3,5,7] { XCTAssertEqual(AuctionTeams.count(count), count) }
+    let json = #"{"id":"a","gameType":"forty-fives","myScore":130,"mySeat":0,"players":[],"winnerSeat":2,"finalScores":[130,75,120],"config":{"teamCount":3}}"#
+    XCTAssertEqual(try JSONDecoder().decode(ResultRow.self, from: Data(json.utf8)).outcome, "Finished")
+  }
+
   func testConfiguration() {
-    XCTAssertEqual(Game.auction.seats, [2, 4, 6])
+    XCTAssertEqual(Game.auction.seats, Array(2...7))
     XCTAssertEqual(Game.seven.seats.last, 7)
     XCTAssertEqual(Game.auction.goal, 120)
     XCTAssertEqual(Game.allCases.count, 6)

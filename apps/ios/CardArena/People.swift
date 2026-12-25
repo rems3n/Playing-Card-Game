@@ -170,6 +170,7 @@ struct HistoryScreen: View {
 }
 struct AccountScreen: View {
   @EnvironmentObject var arena: Arena
+  @AppStorage("auctionHints") private var auctionHints = false
   @AppStorage("largeText") var large = false
   @State var mode = "login"
   @State var username = ""
@@ -245,7 +246,10 @@ struct AccountScreen: View {
           Button("Forget guest on this phone", role: .destructive) { reset = true }
         }
       }
-      Section("Display") { Toggle("Larger text", isOn: $large) }
+      Section("Display") {
+        Toggle("Larger text", isOn: $large)
+        Toggle("45s · Show suggested play", isOn: $auctionHints)
+      }
       if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
          let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
         LabeledContent("App version", value: "\(version) (\(build))")
@@ -306,7 +310,7 @@ struct RuleBook: View {
       } else if game == .auction {
         Section("First to 120") {
           Text(
-            "Play head-to-head or with partners across the table. Six players form three pairs in seats 1 and 4, 2 and 5, 3 and 6. Each trick is worth 5 points. Whoever plays the highest trump of the hand earns 5 more."
+            "Three, five or seven play cut-throat. Each scores individually. Two play head-to-head. Four or six play with partners across the table. Six players form three pairs in seats 1 and 4, 2 and 5, 3 and 6. Each trick is worth 5 points. Whoever plays the highest trump of the hand earns 5 more."
           )
         }
         Section("Bid and draw") {
@@ -314,21 +318,22 @@ struct RuleBook: View {
             "Starting left of the dealer, pass or raise to 15, 20, 25 or 30. If everyone passes, the dealer takes 15."
           )
           Text(
-            "The winner chooses trump and picks up the three-card kitty. Everyone chooses which cards to keep. Keep 1–5 cards, or 2–5 with six players. Draw back to five. The bidder leads."
+            "The winner chooses trump and picks up the three-card kitty. Everyone chooses which cards to keep. Keep 1–5 cards, 2–5 with six or 3–5 with seven players. Draw back to five. The bidder leads."
           )
         }
         Section("Trumps, strongest first") {
-          Text("5  J  A♥  A  K  Q  10  9  8  7  6  4  3  2").bold()
+          Text("5  J  A♥  A  K  Q").bold()
+          Text("Black trumps then go 2, 3, 4, 6, 7, 8, 9, 10. Red trumps go 10, 9, 8, 7, 6, 4, 3, 2.")
           Text("The ace of hearts is always trump. Count it once if hearts are trump.")
         }
         Section("Plain suits") {
           Text(
-            "K, Q, J lead each suit. In black suits the ace comes next, then 2 through 10. A black 2 beats a 3 unless that suit is trump. In red suits count down from 10 to 2. A plain ace of diamonds is lowest."
+            "K, Q, J lead each suit. In black suits the ace comes next, then 2 through 10. A black 2 beats a 3 even in trump. In red suits count down from 10 to 2. A plain ace of diamonds is lowest."
           )
         }
         Section("Follow suit or play trump") {
           Text(
-            "If you have none of the suit led, play any card. When trump is led, follow trump unless all your trumps are among the top three and higher than the lead."
+            "On a plain lead, follow suit or play trump. If void in the suit led you may play anything. Reneging lets you save the 5 or J of trump or A♥ when it outranks the trump led. You may discard off suit only if every trump you hold is protected. If J is your only trump, follow a 5 lead. Save J if a lower trump was led and 5 came later."
           )
           Text(
             "The highest trump wins, otherwise the highest card of the suit led wins. The winner leads next."
@@ -336,7 +341,7 @@ struct RuleBook: View {
         }
         Section("Scoring") {
           Text(
-            "Make the bid and keep all points earned. Miss and lose the amount bid. Defenders score what they take. If both sides reach 120 together, the bidding side wins."
+            "Make the bid and keep all points earned. Miss and lose the amount bid. Defenders score what they take. The bidding side wins on reaching 120 even if another side finishes higher. Otherwise the highest score at or above 120 wins. Tied leaders play on alone until one wins."
           )
         }
       } else {

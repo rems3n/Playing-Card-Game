@@ -15,7 +15,7 @@ enum Game: String, CaseIterable, Codable, Identifiable {
   var seats: [Int] {
     switch self {
     case .backgammon: return [2]
-    case .auction: return [2, 4, 6]
+    case .auction: return Array(2...7)
     case .seven: return Array(2...7)
     case .rummy: return Array(2...6)
     default: return [4]
@@ -87,9 +87,13 @@ struct TableConfig: Decodable {
   let teamCount: Int?
 }
 
+struct AuctionStats: Decodable {
+  let tricks, high, contracts, made: Int
+}
+
 enum AuctionTeams {
-  static func count(_ seats: Int) -> Int { seats == 6 ? 3 : 2 }
-  static func letter(_ team: Int) -> String { ["A", "B", "C"][team] }
+  static func count(_ seats: Int) -> Int { seats % 2 == 1 ? seats : seats == 6 ? 3 : 2 }
+  static func letter(_ team: Int) -> String { ["A", "B", "C"][safe: team] ?? String(team + 1) }
 }
 
 struct CheckerMove: Decodable {
@@ -111,6 +115,7 @@ struct Match: Decodable {
   let bids: [Int?]?, legalBids: [Int]?, legalTrumpCalls: [String]?, trumpSuit: Suit?,
     trumpCard: Card?
   let declarerSeat: Int?, contract: Int?, dealerSeat: Int?, handSize: Int?, totalRounds: Int?
+  let suggestedCard: Card?, playoffTeams: [Int]?, auctionStats: [AuctionStats]?
   let highTrumpSeat: Int?, highTrumpCard: Card?, myKeep: [Card]?, minKeep: Int?, keptSeats: [Int]?
   let winnerSeat: Int?, lastTrick: Trick?, autoDeal: Bool?, rematchSeats: [Int]?,
     nextGameId: String?
@@ -124,7 +129,7 @@ struct Match: Decodable {
   var is45: Bool { gameType == .auction }
   var mine: Bool {
     if phase == "passing" { return passed != true }
-    if phase == "drawing" { return myKeep == nil }
+    if phase == "drawing" { return isActive(mySeat) && myKeep == nil }
     return !ended && !review && mySeat == currentPlayerSeat
       && ["bidding", "playing"].contains(phase)
   }
@@ -151,17 +156,41 @@ struct Match: Decodable {
     if is45 { return (players[safe: i]?.tricksWon ?? 0) * 5 + (highTrumpSeat == i ? 5 : 0) }
     return roundScores[safe: i] ?? 0
   }
-  var teamCount: Int { is45 && players.count == 6 && config?.teamCount != 2 ? 3 : 2 }
+  var teamCount: Int {
+    if !is45 || (players.count == 6 && config?.teamCount == 2) { return 2 }
+    return AuctionTeams.count(players.count)
+  }
+  var solo: Bool { is45 && players.count % 2 == 1 }
+  var paired: Bool { is45 && teamCount < players.count }
+  func isActive(_ seat: Int) -> Bool { playoffTeams?.contains(team(seat)) ?? true }
+  var roster: String {
+    if let playoffTeams {
+      return (isActive(mySeat) ? "Playoff · " : "Watching playoff · ") +
+        playoffTeams.map { sideName($0) }.joined(separator: " vs ")
+    }
+    if solo { return "Cut-throat · Each player scores separately" }
+    guard paired else { return "" }
+    let names = players.filter { team($0.id) == myTeam }.map { name($0.id) }
+    return "Team " + AuctionTeams.letter(myTeam) + " · " + names.joined(separator: " + ")
+  }
+  func drawRank(_ card: Card) -> Int {
+    if !isTrump(card) { return card.rank == 13 ? 20 : 21 }
+    if card.suit == .hearts && card.rank == 14 { return 2 }
+    let numbers = trumpSuit?.red == true ? [10,9,8,7,6,4,3,2] : [2,3,4,6,7,8,9,10]
+    return ([5,11,0,14,13,12] + numbers).firstIndex(of: card.rank) ?? 19
+  }
   func team(_ seat: Int) -> Int { seat % teamCount }
   var myTeam: Int { team(mySeat) }
   var sides: [Int] { (0..<teamCount).map { (myTeam + $0) % teamCount } }
   func sideName(_ side: Int) -> String {
     if players.count == 2 { return side == myTeam ? "You" : "Rival" }
-    if teamCount == 3 { return (side == myTeam ? "Us " : "") + AuctionTeams.letter(side) }
+    if solo { return name(side) }
+    if paired { return (side == myTeam ? "Us " : "") + AuctionTeams.letter(side) }
     return side == myTeam ? "Us" : "Them"
   }
   func tableName(_ seat: Int) -> String {
-    teamCount == 3 ? AuctionTeams.letter(team(seat)) + " · " + name(seat) : name(seat)
+    if !isActive(seat) { return "Out · " + name(seat) }
+    return paired ? AuctionTeams.letter(team(seat)) + " · " + name(seat) : name(seat)
   }
   func teamPoints(_ side: Int) -> Int {
     players.filter { team($0.id) == side }.reduce(0) { $0 + handPoints($1.id) }
@@ -220,7 +249,8 @@ struct ResultRow: Decodable, Identifiable {
   var outcome: String {
     if gameType.teams, let winner = winnerSeat, winner >= 0 {
       // Completed games without a format were played with alternating teams.
-      let teams = gameType == .auction && config?.teamCount == 3 ? 3 : 2
+      let teams = gameType == .auction ? (config?.teamCount ?? 2) : 2
+      guard teams > 0 else { return "Finished" }
       return winner % teams == mySeat % teams ? "Won" : "Finished"
     }
     let best = [.hearts, .rummy].contains(gameType) ? finalScores.min() : finalScores.max()

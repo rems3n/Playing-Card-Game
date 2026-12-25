@@ -159,6 +159,54 @@ final class PhoneTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Team B · Player 2 & Player 5"].exists)
   }
 
+  func testSoloAuctionFinish() throws {
+    let app = XCUIApplication()
+    var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Hands.auction.utf8)) as? [String: Any])
+    let players = try XCTUnwrap(state["players"] as? [[String: Any]])
+    state["players"] = Array(players.prefix(3))
+    state["config"] = ["maxPlayers": 3, "teamCount": 3, "targetScore": 120]
+    state["phase"] = "game_over"
+    state["currentTrick"] = []
+    state["winnerSeat"] = 0
+    state["declarerSeat"] = 0
+    state["scores"] = [120, 85, 125]
+    state["roundScores"] = [15, 0, 15]
+    state["auctionStats"] = Array(repeating: ["tricks": 12, "high": 3, "contracts": 6, "made": 4], count: 3)
+    state["roundNumber"] = 9
+    app.launchEnvironment["TEST_HAND"] = String(decoding: try JSONSerialization.data(withJSONObject: state), as: UTF8.self)
+    app.launch()
+    XCTAssertTrue(app.staticTexts["Player 1 won"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["Game summary · 10 hands"].exists)
+    XCTAssertTrue(app.staticTexts["Bids made"].exists)
+  }
+
+  func testCutThroatPlay() throws {
+    let app = XCUIApplication()
+    var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Hands.auction.utf8)) as? [String: Any])
+    let players = try XCTUnwrap(state["players"] as? [[String: Any]])
+    state["players"] = Array(players.prefix(3))
+    state["config"] = ["maxPlayers": 3, "teamCount": 3, "targetScore": 120]
+    state["declarerSeat"] = 2
+    state["dealerSeat"] = 1
+    state["currentTrick"] = []
+    state["suggestedCard"] = ["suit": "D", "rank": 2]
+    app.launchEnvironment["TEST_HAND"] = String(decoding: try JSONSerialization.data(withJSONObject: state), as: UTF8.self)
+    app.launch()
+    let roster = app.staticTexts["auctionRoster"]
+    XCTAssertTrue(roster.waitForExistence(timeout: 15))
+    XCTAssertTrue(roster.label.contains("Cut-throat"))
+    let first = app.buttons.matching(identifier: "legalCard").firstMatch
+    XCTAssertFalse(first.label.contains("suggested"))
+    app.buttons["Table menu"].tap()
+    let toggle = app.switches["auctionHints"].firstMatch
+    XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+    XCTAssertEqual(toggle.value as? String, "0")
+    toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    app.navigationBars.firstMatch.buttons["Done"].tap()
+    XCTAssertTrue(first.waitForExistence(timeout: 5))
+    XCTAssertTrue(first.label.contains("suggested"))
+  }
+
   func testAuctionPlay() { checkSelection(Hands.auction, count: 5) }
   func testSevenPlay() { checkSelection(Hands.seven, count: 7) }
 
@@ -186,5 +234,9 @@ final class PhoneTests: XCTestCase {
     XCTAssertFalse(app.buttons["confirmPlay"].exists)
     app.buttons["chat"].tap()
     XCTAssertTrue(app.navigationBars["Table chat"].waitForExistence(timeout: 4))
+    if count == 5 {
+      XCTAssertTrue(first.exists)
+      XCTAssertLessThan(first.frame.maxY, app.navigationBars["Table chat"].frame.minY)
+    }
   }
 }

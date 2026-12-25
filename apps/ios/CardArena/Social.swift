@@ -328,6 +328,7 @@ struct Chat: View {
   @EnvironmentObject var arena: Arena
   @ObservedObject var call: TableCall
   @Environment(\.dismiss) var dismiss
+  var onClose: (() -> Void)? = nil
   @StateObject private var voice = Voice()
   @State var text = ""
   @State var busy = false
@@ -335,7 +336,7 @@ struct Chat: View {
   var body: some View {
     NavigationStack {
       VStack(spacing: 8) {
-        if arena.match?.mine == true {
+        if onClose == nil && arena.match?.mine == true {
           Button("Your turn · Return to table") { dismiss() }.buttonStyle(.borderedProminent)
             .controlSize(.large)
         }
@@ -374,7 +375,19 @@ struct Chat: View {
           composer
         }
       }.padding(.bottom, 10).navigationTitle("Table chat").navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("Done") { dismiss() } }
+        .toolbar {
+          if onClose != nil {
+            Menu {
+              ForEach(["👏", "😂", "❤️", "👍", "😮", "🎉"], id: \.self) { emoji in
+                Button(emoji) { send(emoji) }
+              }
+            } label: { Image(systemName: "face.smiling") }
+            .accessibilityLabel("Send a reaction").disabled(busy || !arena.connected)
+          }
+          Button("Done") {
+            if let onClose { onClose() } else { dismiss() }
+          }
+        }
     }.onAppear {
       arena.chatOpen = true
       arena.unread = 0
@@ -387,9 +400,11 @@ struct Chat: View {
   }
   var composer: some View {
     VStack(spacing: 4) {
-      HStack(spacing: 1) {
-        ForEach(["👏", "😂", "❤️", "👍", "😮", "🎉"], id: \.self) { emoji in
-          Button(emoji) { send(emoji) }.font(.title2).frame(maxWidth: .infinity, minHeight: 44)
+      if onClose == nil {
+        HStack(spacing: 1) {
+          ForEach(["👏", "😂", "❤️", "👍", "😮", "🎉"], id: \.self) { emoji in
+            Button(emoji) { send(emoji) }.font(.title2).frame(maxWidth: .infinity, minHeight: 44)
+          }
         }
       }
       HStack(spacing: 6) {

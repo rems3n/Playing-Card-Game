@@ -9,6 +9,8 @@ struct GameTable: View {
   @EnvironmentObject var arena: Arena
   let game: Match
   @State private var sheet: Panel?
+  @State private var chatVisible = false
+  @AppStorage("auctionHints") private var auctionHints = false
   @State private var showLeave = false
   @State private var substitute: Player?
   @State private var checker: Int?
@@ -21,8 +23,28 @@ struct GameTable: View {
   @AppStorage("haptics") var haptics = true
 
   var body: some View {
+    GeometryReader { area in
+      let landscape = area.size.width >= 640 && area.size.width > area.size.height
+      let layout = landscape ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+      layout {
+        surface(sideChat: landscape && chatVisible)
+        if game.is45 && chatVisible {
+          Chat(call: call, onClose: { chatVisible = false })
+            .foregroundStyle(Color.primary).tint(Color.felt)
+            .frame(width: landscape ? min(310, area.size.width * 0.34) : nil,
+                   height: landscape ? nil : min(222, max(168, area.size.height * 0.24)))
+            .background(Color(uiColor: .systemBackground))
+        }
+      }
+    }
+    .overlay {
+      if game.is45 && game.over { VictoryConfetti().allowsHitTesting(false).accessibilityHidden(true) }
+    }
+  }
+
+  private func surface(sideChat: Bool) -> some View {
     GeometryReader { box in
-      let wide = box.size.width > box.size.height && box.size.width > 550
+      let wide = sideChat || (box.size.width > box.size.height && box.size.width > 550)
       let extra = textSize.isAccessibilitySize
       let height = max(box.size.height, extra ? 825 : wide ? 294 : 510)
       ScrollView {
@@ -36,6 +58,10 @@ struct GameTable: View {
               p in disconnected(p)
             }
             if game.gameType != .backgammon { info(wide: wide) }
+            if game.is45 && !game.roster.isEmpty {
+              Text(game.roster).font(.subheadline.bold()).foregroundStyle(Color.honey)
+                .lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("auctionRoster")
+            }
           }
           if game.ended {
             results
@@ -131,6 +157,9 @@ struct GameTable: View {
       } label: {
         if game.gameType == .backgammon {
           Text("Backgammon · Rules").font(.headline).frame(maxWidth: .infinity)
+        } else if game.solo {
+          Text("You " + String(game.scores[safe: game.mySeat] ?? 0) + " · Scores")
+            .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
         } else if game.is45 {
           HStack(spacing: game.teamCount == 3 ? 7 : 12) {
             ForEach(game.sides, id: \.self) { team in
@@ -157,7 +186,7 @@ struct GameTable: View {
           .accessibilityValue(call.active ? "Camera \(call.camera ? "on" : "off"), microphone \(call.microphone ? "on" : "off")" : "Not connected")
       }
       Button {
-        sheet = .chat
+        if game.is45 { chatVisible.toggle() } else { sheet = .chat }
       } label: {
         Image(systemName: "bubble.left.and.bubble.right").frame(width: 44, height: 44).background(
           .white.opacity(0.11), in: Circle()
@@ -217,7 +246,12 @@ struct GameTable: View {
   @ViewBuilder func center(trumpWidth: CGFloat) -> some View {
     switch game.phase {
     case "bidding": BidSurface(game: game, trumpWidth: trumpWidth).id(game.actionKey)
-    case "drawing": DrawSurface(game: game, trumpWidth: trumpWidth).id(game.actionKey)
+    case "drawing":
+      if game.isActive(game.mySeat) {
+        DrawSurface(game: game, trumpWidth: trumpWidth).id(game.actionKey)
+      } else {
+        Text("The finalists are drawing cards").font(.headline)
+      }
     case "playing", "trick_resolution": TrickSurface(game: game).frame(minHeight: 224)
     default: ProgressView("Dealing…").tint(.white)
     }
@@ -279,7 +313,8 @@ struct GameTable: View {
   var resultTitle: String {
     if !game.over { return "Hand \(game.roundNumber+1) complete" }
     if game.is45, let winner = game.winnerSeat {
-      return game.team(winner) == game.myTeam ? "You won!" : "You lost"
+      if game.team(winner) == game.myTeam { return game.paired ? "Your team won!" : "You won!" }
+      return (game.paired ? "Team " + AuctionTeams.letter(game.team(winner)) : game.name(winner)) + " won"
     }
     guard let best = game.scores.max(), let i = game.scores.firstIndex(of: best) else {
       return "Final scores"
@@ -297,16 +332,28 @@ struct GameTable: View {
         Text(points == 3 ? "Backgammon · 3 points" : points == 2 ? "Gammon · 2 points" : "Single · 1 point")
       } else if game.is45, let i = game.declarerSeat {
         Text("\(game.name(i)) bid \(game.contract ?? 0) · Took \(game.teamPoints(game.team(i)))").bold()
-        HStack {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: min(game.teamCount, 3))) {
           ForEach(game.sides, id: \.self) { side in
             VStack {
-              Text(game.sideName(side)).bold()
+              Text(game.sideName(side)).bold().lineLimit(1).minimumScaleFactor(0.7)
+              Text(String(game.scores[safe: side] ?? 0) + " pts").font(.headline)
               Text(signed(game.roundScores[safe: side] ?? 0)).font(.largeTitle.bold())
                 .foregroundStyle(Color.honey)
               if (game.roundScores[safe: side] ?? 0) < 0 { Text("Missed bid") }
-            }.padding(game.teamCount == 3 ? 8 : 16).frame(maxWidth: .infinity).background(
+            }.padding(game.teamCount >= 3 ? 8 : 16).frame(maxWidth: .infinity).background(
               .black.opacity(0.15), in: RoundedRectangle(cornerRadius: 18))
           }
+        }
+        if !game.over && game.playoffTeams != nil {
+          Text(game.roster).bold()
+          Text("Only the tied leaders play on.").font(.subheadline)
+        }
+        if game.over && (game.scores[safe: i] ?? 0) >= 120 && (game.roundScores[safe: i] ?? 0) > 0 &&
+          game.sides.filter({ (game.scores[safe: $0] ?? 0) >= 120 }).count > 1 {
+          Text("The bidding side reached 120 and wins the tiebreak.")
+        }
+        if game.over, let stats = game.auctionStats {
+          AuctionSummary(game: game, stats: stats)
         }
         if let high = game.highTrumpSeat, let card = game.highTrumpCard {
           Text("High trump · " + card.id + " · " + game.name(high) + " +5")
@@ -368,6 +415,10 @@ struct GameTable: View {
         Section("On this iPhone") {
           Toggle("Larger text", isOn: $large)
           Toggle("Turn vibration", isOn: $haptics)
+          if game.is45 {
+            Toggle("Show suggested play · Orange line", isOn: $auctionHints)
+              .accessibilityIdentifier("auctionHints")
+          }
         }
         Button("Reconnect") {
           arena.reconnect()
@@ -380,6 +431,58 @@ struct GameTable: View {
       }.navigationTitle(game.gameType.name).navigationBarTitleDisplayMode(.inline).toolbar {
         Button("Done") { sheet = nil }
       }
+    }
+  }
+}
+
+private struct AuctionSummary: View {
+  let game: Match
+  let stats: [AuctionStats]
+
+  var body: some View {
+    VStack(spacing: 10) {
+      Text("Game summary · \(game.roundNumber + 1) hands").font(.headline)
+      Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 8) {
+        GridRow {
+          Text("Player").gridColumnAlignment(.leading)
+          Text("Tricks")
+          Text("High trump")
+          Text("Bids made")
+        }.font(.caption.bold())
+        ForEach(game.players) { player in
+          if let row = stats[safe: player.id] {
+            GridRow {
+              Text(game.tableName(player.id)).lineLimit(1).minimumScaleFactor(0.75)
+              Text(String(row.tricks))
+              Text(String(row.high))
+              Text("\(row.made)/\(row.contracts)")
+            }
+          }
+        }
+      }.font(.subheadline).monospacedDigit()
+    }.padding(12).frame(maxWidth: .infinity)
+      .background(.black.opacity(0.16), in: RoundedRectangle(cornerRadius: 16))
+  }
+}
+
+private struct VictoryConfetti: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var falling = false
+  private let colors: [Color] = [.honey, .mint, .orange, .pink]
+
+  var body: some View {
+    if !reduceMotion {
+      GeometryReader { area in
+        ZStack {
+          ForEach(0..<36, id: \.self) { i in
+            Rectangle().fill(colors[i % colors.count]).frame(width: 7, height: 13)
+              .rotationEffect(.degrees(falling ? 690 : 0))
+              .position(x: area.size.width * CGFloat(i * 47 % 100) / 100,
+                        y: falling ? area.size.height + 22 : -22)
+              .animation(.easeIn(duration: 2.25).delay(Double(i % 9) * 0.12), value: falling)
+          }
+        }.onAppear { falling = true }
+      }.clipped()
     }
   }
 }
