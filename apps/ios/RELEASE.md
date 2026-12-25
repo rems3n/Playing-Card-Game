@@ -1,5 +1,7 @@
-# Gusty’s Cards 1.0 — first TestFlight beta
+# Gusty’s Cards 1.0 for iPhone
 
-Test Auction 45s and Seven-Six on iPhone. Try a practice game, invite a second player by table code and return to the game after switching apps. Check card selection, current trick counts, team scores and dealing the next hand. Please test a short voice note with a web player.
+On the Play tab, tap Backgammon. Choose Practice to play the computer or Host to invite a second player. To join a friend’s table, tap Join and paste their code.
 
-This is an internal beta candidate. Uploading the build does not submit it for public App Store review.
+The opening roll is automatic. Tap a highlighted checker, then its destination. Try Undo before you end your turn. On later turns, tap Roll dice. Tap Backgammon · Rules above the board for help.
+
+Check your installed build under Account or Profile. This release is for internal TestFlight testing.

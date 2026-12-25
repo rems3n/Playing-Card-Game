@@ -38,6 +38,9 @@ targets:
     info:
       path: build/Info.plist
       properties:
+        # Same declaration as the approved internal builds 10.1 through 12.1.
+        # Reassess before changing encryption dependencies or distribution.
+        ITSAppUsesNonExemptEncryption: false
         CFBundleDisplayName: Gusty’s Cards
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

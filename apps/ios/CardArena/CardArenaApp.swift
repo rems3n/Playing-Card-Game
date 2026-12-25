@@ -141,18 +141,25 @@ struct Home: View {
             ).minimumScaleFactor(0.72).lineLimit(1)
             Text(mode == 1 ? "Use a link or table code" : game.tagline).font(.subheadline)
           }.frame(maxWidth: .infinity, alignment: .leading)
-          ZStack {
-            if game == .backgammon { Image(systemName: "dice.fill").font(.largeTitle) } else {
-            Face(card: Card(suit: .hearts, rank: 14)).rotationEffect(.degrees(-17)).offset(
-              x: -24, y: 3)
-            Face(card: Card(suit: .spades, rank: game == .auction ? 5 : 7)).rotationEffect(
-              .degrees(9))
-            }
-          }.frame(width: 54, height: 86).padding(.leading, 18).accessibilityHidden(true)
+          if mode == 1 {
+            Image(systemName: "link").font(.largeTitle).accessibilityHidden(true)
+          } else if game == .backgammon {
+            BackgammonPreview()
+          } else {
+            ZStack {
+              Face(card: Card(suit: .hearts, rank: 14)).rotationEffect(.degrees(-17)).offset(
+                x: -24, y: 3)
+              Face(card: Card(suit: .spades, rank: game == .auction ? 5 : 7)).rotationEffect(
+                .degrees(9))
+            }.frame(width: 54, height: 86).padding(.leading, 18).accessibilityHidden(true)
+          }
         }.padding(20).foregroundStyle(.white).background(
           LinearGradient(
             colors: [.felt, .pine], startPoint: .topLeading, endPoint: .bottomTrailing),
           in: RoundedRectangle(cornerRadius: 24))
+        if mode != 1 {
+          GameChoices(selection: $game)
+        }
         if let id = arena.savedGame {
           HStack {
             Button {
@@ -193,19 +200,20 @@ struct Home: View {
               Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
         } else {
           VStack(spacing: 5) {
-            Picker("Game", selection: $game) {
-              Text("Auction 45s").tag(Game.auction)
-              Text("Seven-Six").tag(Game.seven)
-              Text("Backgammon").tag(Game.backgammon)
-            }.pickerStyle(.segmented)
-            Stepper(
-              value: Binding(
-                get: { game.seats.firstIndex(of: seats) ?? 0 }, set: { seats = game.seats[$0] }),
-              in: 0...(game.seats.count - 1)
-            ) {
-              Text(game == .auction && seats == 6 ? "6 players · 3 pairs" : "\(seats) players")
-                .font(.headline).monospacedDigit()
-            }.padding(.vertical, 6).accessibilityIdentifier("seats")
+            if game == .backgammon {
+              Label(mode == 0 ? "2 players · Invite a friend" : "2 players · You and the computer",
+                    systemImage: "person.2.fill")
+                .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            } else {
+              Stepper(
+                value: Binding(
+                  get: { game.seats.firstIndex(of: seats) ?? 0 }, set: { seats = game.seats[$0] }),
+                in: 0...(game.seats.count - 1)
+              ) {
+                Text(game == .auction && seats == 6 ? "6 players · 3 pairs" : "\(seats) players")
+                  .font(.headline).monospacedDigit()
+              }.padding(.vertical, 6).accessibilityIdentifier("seats")
+            }
             Divider()
             HStack {
               Text("Bot level")
@@ -228,7 +236,8 @@ struct Home: View {
             }
             arena.launch(.join(code))
           } else {
-            arena.launch(mode == 0 ? .host(game, seats, level) : .practice(game, seats, level))
+            let count = game == .backgammon ? 2 : seats
+            arena.launch(mode == 0 ? .host(game, count, level) : .practice(game, count, level))
           }
         } label: {
           if arena.connecting {
@@ -249,7 +258,10 @@ struct Home: View {
         }
       }.frame(maxWidth: 540).padding().disabled(arena.connecting)
     }.scrollDismissesKeyboard(.immediately)
-      .onChange(of: game) { _, value in if !value.seats.contains(seats) { seats = value.seats.contains(4) ? 4 : 2 } }
+      .onChange(of: game) { _, value in
+        editing = false
+        if value != .backgammon && !value.seats.contains(seats) { seats = 4 }
+      }
       .onChange(of: arena.openLink, initial: true) { _, active in
         if active {
           mode = 1

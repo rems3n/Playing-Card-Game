@@ -16,6 +16,60 @@ final class PhoneTests: XCTestCase {
     XCTAssertTrue(app.navigationBars["My games"].waitForExistence(timeout: 4))
   }
 
+  func testBackgammonChoice() {
+    let app = XCUIApplication()
+    app.launch()
+    let game = app.buttons["Backgammon"].firstMatch
+    XCTAssertTrue(game.waitForExistence(timeout: 15))
+    XCTAssertTrue(game.isHittable)
+    game.tap()
+    XCTAssertTrue(app.staticTexts["Race all 15 checkers home"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.steppers["seats"].exists)
+    XCTAssertEqual(app.buttons["start"].label, "Create private table")
+    app.buttons["Practice"].firstMatch.tap()
+    XCTAssertEqual(app.buttons["start"].label, "Start practice")
+    XCTAssertTrue(app.buttons["How to play Backgammon"].exists)
+    let image = XCTAttachment(screenshot: app.screenshot())
+    image.lifetime = .keepAlways
+    add(image)
+  }
+
+  func testBackgammonBoardAndSelection() throws {
+    let app = XCUIApplication()
+    var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Hands.seven.utf8)) as? [String:Any])
+    let players = try XCTUnwrap(state["players"] as? [[String:Any]])
+    state["players"] = Array(players.prefix(2))
+    state["gameType"] = "backgammon"
+    state["config"] = ["maxPlayers": 2, "targetScore": 1]
+    state["mySeat"] = 0
+    state["currentPlayerSeat"] = 0
+    state["myHand"] = [Any]()
+    state["legalMoves"] = [Any]()
+    state["currentTrick"] = [Any]()
+    state["scores"] = [0,0]
+    state["roundScores"] = [0,0]
+    let board: [String:Any] = [
+      "points": [0,-2,0,0,0,0,5,0,3,0,0,0,-5,5,0,0,0,-3,0,-5,0,0,0,0,2],
+      "bar":[0,0], "off":[0,0], "roll":[6,1], "remaining":[6,1],
+      "moves":[["from":24,"to":18,"die":6],["from":24,"to":23,"die":1]],
+      "revision":0, "canUndo":false, "last":"Opening roll"
+    ]
+    state["backgammon"] = board
+    app.launchEnvironment["TEST_HAND"] = String(decoding: try JSONSerialization.data(withJSONObject: state), as: UTF8.self)
+    app.launch()
+    let source = app.buttons["Point 24, 2 checkers"]
+    XCTAssertTrue(source.waitForExistence(timeout: 15))
+    XCTAssertTrue(app.staticTexts["Choose a checker"].exists)
+    source.tap()
+    XCTAssertTrue(app.staticTexts["Choose a destination"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Point 18, 0 checkers"].isEnabled)
+    XCTAssertTrue(app.buttons["Point 23, 0 checkers"].isEnabled)
+    XCTAssertFalse(app.buttons["Point 19, 5 checkers"].isEnabled)
+    let image = XCTAttachment(screenshot: app.screenshot())
+    image.lifetime = .keepAlways
+    add(image)
+  }
+
   private func bidding(_ hand: String, count: Int) throws -> XCUIApplication {
     let app = XCUIApplication()
     var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(hand.utf8)) as? [String: Any])

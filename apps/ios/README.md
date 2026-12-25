@@ -1,10 +1,10 @@
 # Gusty’s Cards for iPhone
 
-Native SwiftUI client for Auction 45s and Seven-Six. Runs on iOS 17 or newer. The Railway game server deals the cards, tells each player which actions are legal and computes scores. The web and iPhone clients can use the same table. Games need a network connection, including practice with bots.
+Native SwiftUI client for Auction 45s, Seven-Six and Backgammon. Runs on iOS 17 or newer. The Railway game server deals the cards, tells each player which actions are legal and computes scores. The web and iPhone clients can use the same table. Games need a network connection, including practice with bots.
 
 ## Start a game
 
-Choose Host or Practice, enter a name, select the game and number of seats, then tap the large button. Share the host's invitation with other players. The HTTPS link works on the web. In the app, choose Join and paste that link or enter the code. The app also accepts cardarena://room/<code>. An account is optional. Sign in with your web username to use saved friends and game history. Save your recovery code separately.
+In Play, choose a game and tap Host or Practice. Enter a name and tap the start button. Backgammon always uses two seats. Join takes a code and opens the game selected by the host. Share the host's invitation with other players. The HTTPS link works on the web. In the app, choose Join and paste that link or enter the code. The app also accepts cardarena://room/<code>. An account is optional. Sign in with your web username to use saved friends and game history. Save your recovery code separately.
 
 ## Automated checks
 
@@ -49,7 +49,7 @@ To check which settings are present, start the final commit message of an iOS ch
 
 ## Ship a beta
 
-Start the last commit message of a push touching apps/ios or the iOS workflow on feature/cardarena-ios with `[ios-beta] `. Other pushes never upload. Watch [Actions](https://github.com/rems3n/Playing-Card-Game/actions). After validation passes, the release job checks the profile against the bundle, team, certificate and expiry, signs the archive and uploads to App Store Connect. On exit it removes the temporary keychain, API key and profile. Apple processes uploads before testing and can request compliance information.
+Start the last commit message of a push touching apps/ios or the iOS workflow on feature/cardarena-ios with `[ios-beta] `. Other pushes never upload. Watch [Actions](https://github.com/rems3n/Playing-Card-Game/actions). After validation passes, the release job checks the profile against the bundle, team, certificate and expiry, signs the archive and uploads to App Store Connect. On exit it removes the temporary keychain, API key and profile. The release job also checks that Apple reports IN_BETA_TESTING. Use an [ios-status] commit for a read-only status check. Reassess the internal export setting and archive check before changing encryption or distribution.
 
 Owner Beta is set up for automatic internal distribution. Install TestFlight on your phone and enable automatic updates for Gusty’s Cards. Use an external group for friends and family who do not have an App Store Connect role. Complete any required beta review and export compliance steps. Never give testers developer access just to play.
 

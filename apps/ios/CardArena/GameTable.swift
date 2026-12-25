@@ -141,7 +141,7 @@ struct GameTable: View {
           Text("Scores · \(game.scores[safe:game.mySeat] ?? 0) pts").font(.headline).lineLimit(1)
             .minimumScaleFactor(0.7).frame(maxWidth: .infinity)
         }
-      }.frame(minHeight: 44).accessibilityHint("See all scores").accessibilityIdentifier("scores")
+      }.frame(minHeight: 44).accessibilityHint(game.gameType == .backgammon ? "Read the rules" : "See all scores").accessibilityIdentifier("scores")
       if arena.callEnabled {
         Button {
           sheet = .call

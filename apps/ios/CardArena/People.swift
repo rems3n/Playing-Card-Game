@@ -75,11 +75,7 @@ struct FriendsScreen: View {
             }
           }
           Section("Start a two-player game") {
-            Picker("Game", selection: $game) {
-              Text("Auction 45s").tag(Game.auction)
-              Text("Seven-Six").tag(Game.seven)
-              Text("Backgammon").tag(Game.backgammon)
-            }.pickerStyle(.segmented)
+            GameChoices(selection: $game)
             if arena.friends.friends.isEmpty {
               Text("Accepted friends will appear here.").foregroundStyle(.secondary)
             }
@@ -250,6 +246,10 @@ struct AccountScreen: View {
         }
       }
       Section("Display") { Toggle("Larger text", isOn: $large) }
+      if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+        LabeledContent("App version", value: "\(version) (\(build))")
+      }
       Section("How to play") {
         ForEach([Game.auction, .seven, .backgammon]) { game in NavigationLink(game.name) { RuleBook(game: game) }
         }

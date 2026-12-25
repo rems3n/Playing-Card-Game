@@ -73,6 +73,8 @@ xcodebuild -quiet -project CardArena.xcodeproj -scheme CardArena -configuration 
   CURRENT_PROJECT_VERSION="$build" IOS_TEAM="$APPLE_TEAM_ID" IOS_PROFILE_NAME="$profileName" archive
 python3 -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1], "rb"))["UIDeviceFamily"] == [1], "Expected an iPhone-only archive"' \
   "$archive/Products/Applications/CardArena.app/Info.plist"
+python3 -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1], "rb")).get("ITSAppUsesNonExemptEncryption") is False, "Missing internal beta declaration"' \
+  "$archive/Products/Applications/CardArena.app/Info.plist"
 echo 'Archive complete. Starting App Store Connect upload.'
 cat >"$temp/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
