@@ -138,3 +138,60 @@ describe("GameService bot scheduler", () => {
     expect((await service.getRoom(id))!.aiPlayers.has(0)).toBe(true);
   });
 });
+
+describe("Auction 45s trained computer seats", () => {
+  it.each([
+    AIDifficulty.Beginner,
+    AIDifficulty.Novice,
+    AIDifficulty.Intermediate,
+    AIDifficulty.Expert,
+    AIDifficulty.Master,
+  ])(
+    "keeps %s across saves, substitutions and rematches",
+    async (level) => {
+      const store = memoryStore();
+      const service = new GameService(store, async () => {});
+      const id = service.createGame(
+        GameType.FortyFives,
+        { targetScore: 120, maxPlayers: 4 },
+        level,
+      );
+      await service.joinGame(id, "test", "Alex");
+      await service.fillWithAI(id, level);
+      await service.startGame(id);
+      service.handlePlayerDisconnect(id, "test");
+      await service.replaceWithAI(id, 0);
+      const resumed = new GameService(store, async () => {});
+      const room = (await resumed.getRoom(id))!;
+      expect(room.aiPlayers.size).toBe(4);
+      for (const ai of room.aiPlayers.values()) {
+        expect(ai.difficulty).toBe(level);
+        expect(ai.chooseKeep).toBeTypeOf("function");
+      }
+      const config = room.engine.getState().config;
+      expect(config.aiDifficulty).toBe(level);
+      const next = resumed.createGame(GameType.FortyFives, config);
+      await resumed.fillWithAI(next, config.aiDifficulty!);
+      expect(resumed.getRoomSync(next)?.aiPlayers.get(1)?.difficulty).toBe(
+        level,
+      );
+      await resumed.executeAITurns(id);
+      expect(room.engine.getState().phase).toBe(GamePhase.GameOver);
+    },
+    30000,
+  );
+
+  it("limits Auction-only levels to 120-point 45s", () => {
+    const service = new GameService(memoryStore());
+    expect(() =>
+      service.createGame(GameType.SevenSix, {}, AIDifficulty.Master),
+    ).toThrow("Invalid bot difficulty");
+    expect(() =>
+      service.createGame(
+        GameType.FortyFives,
+        { targetScore: 45 },
+        AIDifficulty.Novice,
+      ),
+    ).toThrow("Invalid bot difficulty");
+  });
+});

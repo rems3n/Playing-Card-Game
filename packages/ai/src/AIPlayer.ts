@@ -5,7 +5,10 @@ export interface AIPlayer {
   readonly displayName: string;
 
   /** Choose a card to play from the legal moves available. */
-  chooseCard(state: VisibleGameState): Card;
+  chooseCard(state: VisibleGameState, ownDiscards?: Card[]): Card;
+
+  /** Auction 45s only. Select the cards retained before drawing back to five. */
+  chooseKeep?(state: VisibleGameState): Card[];
 
   /** Choose cards to pass (Hearts). */
   choosePassCards(state: VisibleGameState, count: number): Card[];

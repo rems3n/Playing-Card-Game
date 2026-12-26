@@ -6,6 +6,7 @@ import {
   type GameConfig,
   type VisibleGameState,
   AIDifficulty,
+  validBotLevel,
   GamePhase,
   GameType,
   Suit,
@@ -14,8 +15,6 @@ import {
   HeartsEngine,
   SpadesEngine,
   FortyFivesEngine,
-  isTrump,
-  strength,
   RummyEngine,
   SevenSixEngine,
 } from "@card-game/game-engine";
@@ -41,6 +40,15 @@ type AnyEngine =
   | FortyFivesEngine
   | RummyEngine
   | SevenSixEngine;
+
+function seatBot(engine: AnyEngine, difficulty: AIDifficulty, name: string) {
+  const { gameType, targetScore } = engine.getState().config;
+  if (!validBotLevel(gameType, targetScore, difficulty))
+    throw new Error("Invalid bot difficulty");
+  return createAIPlayer(difficulty, name, {
+    auction120: engine instanceof FortyFivesEngine && targetScore === 120,
+  });
+}
 
 export const TRICK_REVIEW_MS = 3500;
 export const ROUND_REVIEW_MS = 5000;
@@ -173,7 +181,7 @@ export class GameService {
 
     const aiPlayers = new Map<number, AIPlayer>();
     for (const ai of data.aiSeats) {
-      aiPlayers.set(ai.seat, createAIPlayer(ai.difficulty, ai.displayName));
+      aiPlayers.set(ai.seat, seatBot(engine, ai.difficulty, ai.displayName));
     }
 
     const playerSockets = new Map<number, string>();
@@ -221,6 +229,11 @@ export class GameService {
     config?: Partial<GameConfig>,
     aiDifficulty?: AIDifficulty,
   ): string {
+    const level = aiDifficulty ?? config?.aiDifficulty;
+    if (level !== undefined && !validBotLevel(gameType, config?.targetScore ?? 0, level))
+      throw new Error("Invalid bot difficulty");
+    if (gameType === GameType.FortyFives && level !== undefined)
+      config = { ...config, aiDifficulty: level };
     const gameId = uuidv4();
 
     let engine: AnyEngine;
@@ -355,12 +368,17 @@ export class GameService {
       "The Oracle",
     ];
     let botIdx = 0;
-    const maxSeats = room.engine.getState().config.maxPlayers;
+    const { config } = room.engine.getState();
+    if (!validBotLevel(room.gameType, config.targetScore, difficulty))
+      throw new Error("Invalid bot difficulty");
+    if (room.engine instanceof FortyFivesEngine && config.targetScore === 120)
+      config.aiDifficulty = difficulty;
+    const maxSeats = config.maxPlayers;
 
     for (let seat = 0; seat < maxSeats; seat++) {
       if (!room.playerSockets.has(seat)) {
         const name = botNames[botIdx++ % botNames.length];
-        const ai = createAIPlayer(difficulty, name);
+        const ai = seatBot(room.engine, difficulty, name);
         room.aiPlayers.set(seat, ai);
         room.engine.setPlayer(seat, null, ai.displayName, true);
       }
@@ -707,8 +725,11 @@ export class GameService {
       throw new Error("Invalid seat");
     if (player.isAI) return;
     if (player.isConnected) throw new Error("Player is still connected");
-    const ai = createAIPlayer(
-      AIDifficulty.Intermediate,
+    const ai = seatBot(
+      room.engine,
+      room.engine instanceof FortyFivesEngine && room.engine.getState().config.targetScore === 120
+        ? room.engine.getState().config.aiDifficulty ?? AIDifficulty.Intermediate
+        : AIDifficulty.Intermediate,
       player.displayName + " (AI)",
     );
     if (room.replaceAfter) delete room.replaceAfter[seatIndex];
@@ -850,22 +871,11 @@ export class GameService {
       room.engine instanceof FortyFivesEngine
     ) {
       const engine = room.engine;
-      for (const seat of room.aiPlayers.keys()) {
+      for (const [seat, ai] of room.aiPlayers) {
         const view = engine.getVisibleState(seat);
         if (!view.myHand.length || view.myKeep || view.phase !== GamePhase.Drawing) continue;
-        const trump = state.trumpSuit!;
-        const sorted = [...view.myHand].sort(
-          (a, b) => strength(b, trump, true) - strength(a, trump, true),
-        );
-        const count = Math.max(
-          view.minKeep!,
-          sorted.filter((c) => isTrump(c, trump) || c.rank === 13).length,
-        );
-        engine.keep(
-          seat,
-          sorted.slice(0, Math.min(5, count)),
-          state.roundNumber,
-        );
+        if (!ai.chooseKeep) throw new Error("Missing Auction 45s strategy");
+        engine.keep(seat, ai.chooseKeep(view), state.roundNumber);
       }
       await this.persist(gameId);
       await onStateChanged?.();
@@ -1067,7 +1077,12 @@ export class GameService {
 
     while (ai && room.engine.getState().phase === GamePhase.Playing) {
       const visibleState = room.engine.getVisibleState(currentSeat);
-      const card = ai.chooseCard(visibleState);
+      const card = ai.chooseCard(
+        visibleState,
+        room.engine instanceof FortyFivesEngine
+          ? room.engine.getBotDiscards(currentSeat)
+          : undefined,
+      );
 
       if (
         !(await this.pauseForAI(

@@ -22,9 +22,11 @@ export default function WaitingRoom() {
   const botLevel =
     {
       beginner: "beginner",
-      intermediate: "medium",
+      novice: "novice",
+      intermediate: room?.gameType === "forty-fives" ? "intermediate" : "medium",
       advanced: "medium",
       expert: "expert",
+      master: "master",
     }[room?.config?.aiDifficulty ?? "intermediate"] ?? "medium";
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);

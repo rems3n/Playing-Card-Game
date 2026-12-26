@@ -48,6 +48,11 @@ export class FortyFivesEngine extends GameEngine {
   private stock: Card[] = [];
   private kitty: Card[] = [];
   private keeps: Record<number, Card[]> = {};
+  // Private bot memory. Do not put it in public state, events or trick recaps.
+  private botDiscards: Record<number, Card[]> = {};
+  getBotDiscards(seat: number): Card[] {
+    return [...(this.botDiscards[seat] ?? [])];
+  }
   private get minKeep() {
     return Math.max(1, this.getActivePlayers().length - 4);
   }
@@ -148,6 +153,7 @@ export class FortyFivesEngine extends GameEngine {
     const player = this.state.players[seatIndex];
     if (!player) throw new Error("No such seat");
     Object.assign(player, { userId, displayName, isAI });
+    if (this.auction120 && isAI) player.aiDifficulty = this.state.config.aiDifficulty;
   }
 
   startGame(): void {
@@ -173,6 +179,7 @@ export class FortyFivesEngine extends GameEngine {
     const active = this.getActivePlayers();
     const hands = dealCards(deck, active.length, HAND_SIZE);
     this.keeps = {};
+    this.botDiscards = {};
     const dealt = active.length * HAND_SIZE;
     this.kitty = this.auction120 ? deck.slice(dealt, dealt + 3) : [];
     this.stock = this.auction120 ? deck.slice(dealt + 3) : [];
@@ -319,6 +326,8 @@ export class FortyFivesEngine extends GameEngine {
       const p = state.players[(this.dealerSeat + i) % state.players.length],
         chosen = this.keeps[p.seatIndex];
       if (!chosen) continue;
+      if (p.isAI)
+        this.botDiscards[p.seatIndex] = p.hand.filter(c => !cardInArray(c, chosen));
       p.hand = sortCards([
         ...chosen,
         ...this.stock.splice(0, 5 - chosen.length),
@@ -529,6 +538,7 @@ export class FortyFivesEngine extends GameEngine {
       stock: this.stock,
       kitty: this.kitty,
       keeps: this.keeps,
+      botDiscards: this.botDiscards,
       dealerSeat: this.dealerSeat,
       declarer: this.declarer,
       contract: this.contract,
@@ -541,6 +551,7 @@ export class FortyFivesEngine extends GameEngine {
     // Old active tables have already scored alternating teams. Keep that
     // grouping on reconnect, even when totals happen to be identical.
     this.state.config.teamCount ??= auctionTeamCount(this.state.players.length, 2);
+    this.botDiscards = (data.botDiscards as Record<number, Card[]>) ?? {};
     this.stock = (data.stock as Card[]) ?? [];
     this.kitty = (data.kitty as Card[]) ?? [];
     this.keeps = (data.keeps as Record<number, Card[]>) ?? {};

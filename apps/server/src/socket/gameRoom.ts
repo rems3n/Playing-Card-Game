@@ -115,7 +115,7 @@ export function setupGameHandlers(
         if (data.fillWithAI !== false) {
           await gameService.fillWithAI(
             gameId,
-            data.aiDifficulty ?? AIDifficulty.Beginner,
+            data.aiDifficulty ?? data.config?.aiDifficulty ?? AIDifficulty.Beginner,
           );
         }
 

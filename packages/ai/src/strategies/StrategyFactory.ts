@@ -1,4 +1,5 @@
 import { AIDifficulty } from '@card-game/shared-types';
+import { AuctionBot } from '../auction/AuctionBot.js';
 import type { AIPlayer } from '../AIPlayer.js';
 import { RandomStrategy } from './RandomStrategy.js';
 import { HeuristicStrategy } from './HeuristicStrategy.js';
@@ -21,12 +22,15 @@ const BOT_PERSONALITIES: BotPersonality[] = [
 export function createAIPlayer(
   difficulty: AIDifficulty,
   nameOverride?: string,
-  options: { playouts?: number } = {},
+  options: { playouts?: number; auction120?: boolean } = {},
 ): AIPlayer {
   const personality =
     BOT_PERSONALITIES.find((p) => p.difficulty === difficulty) ??
     BOT_PERSONALITIES[0];
   const name = nameOverride ?? personality.name;
+
+  if (options.auction120 || difficulty === AIDifficulty.Novice || difficulty === AIDifficulty.Master)
+    return new AuctionBot(difficulty, name);
 
   switch (difficulty) {
     case AIDifficulty.Beginner:

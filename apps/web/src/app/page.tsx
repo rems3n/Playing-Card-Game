@@ -36,7 +36,17 @@ export default function Home() {
         : seatChoices.includes(4)
           ? 4
           : seatChoices[seatChoices.length - 1];
-  const [difficulty, setDifficulty] = useState(AIDifficulty.Intermediate);
+  const [selection, setDifficulty] = useState(AIDifficulty.Intermediate);
+  const auction = game === GameType.FortyFives;
+  const levels = auction
+    ? [AIDifficulty.Beginner, AIDifficulty.Novice, AIDifficulty.Intermediate,
+       AIDifficulty.Expert, AIDifficulty.Master]
+    : [AIDifficulty.Beginner, AIDifficulty.Intermediate, AIDifficulty.Expert];
+  const difficulty = levels.includes(selection) ? selection : AIDifficulty.Intermediate;
+  const levelName = (level: AIDifficulty) =>
+    !auction && level === AIDifficulty.Intermediate
+      ? "Medium"
+      : level[0].toUpperCase() + level.slice(1);
   const [mode, setMode] = useState<"friends" | "practice" | "join">("friends");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -279,12 +289,7 @@ export default function Home() {
               </div>
               <details className="bot-options">
                 <summary>
-                  Computer players ·{" "}
-                  {difficulty === AIDifficulty.Intermediate
-                    ? "Medium"
-                    : difficulty === AIDifficulty.Beginner
-                      ? "Beginner"
-                      : "Expert"}
+                  Computer players · {levelName(difficulty)}
                 </summary>
                 <label className="ca-level">
                   Difficulty
@@ -294,9 +299,9 @@ export default function Home() {
                       setDifficulty(e.target.value as AIDifficulty)
                     }
                   >
-                    <option value="beginner">Beginner</option>
-                    <option value="intermediate">Medium</option>
-                    <option value="expert">Expert</option>
+                    {levels.map((level) => (
+                      <option key={level} value={level}>{levelName(level)}</option>
+                    ))}
                   </select>
                 </label>
               </details>

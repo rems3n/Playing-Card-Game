@@ -74,9 +74,18 @@ export interface PlayerState {
 
 export enum AIDifficulty {
   Beginner = "beginner",
+  Novice = "novice",
   Intermediate = "intermediate",
   Advanced = "advanced",
   Expert = "expert",
+  Master = "master",
+}
+
+export function validBotLevel(game: GameType, target: number, difficulty: AIDifficulty) {
+  if (!Object.values(AIDifficulty).includes(difficulty)) return false;
+  if (difficulty === AIDifficulty.Novice || difficulty === AIDifficulty.Master)
+    return game === GameType.FortyFives && target === 120;
+  return true;
 }
 
 // ── Trick ──

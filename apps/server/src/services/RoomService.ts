@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { redis } from "../config/redis.js";
 import {
   AIDifficulty,
+  validBotLevel,
   GameType,
   type GameConfig,
 } from "@card-game/shared-types";
@@ -118,7 +119,7 @@ export class RoomService {
       throw new Error("Invalid target score");
     // Empty seats are filled with bots at the level the host chose.
     const aiDifficulty = config.aiDifficulty ?? AIDifficulty.Intermediate;
-    if (!Object.values(AIDifficulty).includes(aiDifficulty))
+    if (!validBotLevel(gameType, targetScore, aiDifficulty))
       throw new Error("Invalid bot difficulty");
     const room: FamilyRoom = {
       id: randomBytes(4).toString("hex"),

@@ -26,6 +26,31 @@ function bid(game: FortyFivesEngine, trump = Suit.Clubs) {
   return dealer;
 }
 describe("Auction to 120", () => {
+  it("restores each bot's own discards privately and forgets them next hand", () => {
+    const game = table(4);
+    const owner = bid(game);
+    const human = (owner + 1) % 4;
+    game.setPlayer(human, null, "Alex", false);
+    const state = game.getState();
+    const hands = state.players.map(p => p.hand.slice());
+    for (const p of state.players)
+      game.keep(p.seatIndex, p.hand.slice(0, 2), state.roundNumber);
+    const restored = table(4);
+    restored.restore(JSON.parse(JSON.stringify(game.serialize())));
+    for (const p of state.players) {
+      const i = p.seatIndex;
+      expect(restored.getBotDiscards(i)).toEqual(i === human ? [] : hands[i].slice(2));
+      expect(restored.getVisibleState(i)).not.toHaveProperty("botDiscards");
+    }
+    while (restored.getState().phase === Phase.Playing) {
+      const i = restored.getState().currentPlayerSeat;
+      restored.playCard(i, restored.getLegalMoves(i)[0]);
+    }
+    restored.startNextRound();
+    for (const p of state.players)
+      expect(restored.getBotDiscards(p.seatIndex)).toEqual([]);
+  });
+
   describe.each([Suit.Clubs, Suit.Spades])("black suit %s", (suit) => {
     const two: Card = { rank: 2, suit };
     const three: Card = { rank: 3, suit };
