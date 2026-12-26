@@ -82,6 +82,12 @@ struct ExtraTable: View {
       level = game.bidOptions.first(where: { $0 > 0 }).map { ($0 + 4) / 5 } ?? 1
     }
   }
+  private func contractLine(_ contract: String, _ seat: Int) -> String {
+    let partner = (seat + 2) % 4
+    let taken = game.players[seat].tricksWon + game.players[partner].tricksWon
+    let target = game.contract ?? 0
+    return "\(contract) by \(player(seat)) · \(taken)/\(target)"
+  }
   private func bridgeInfo(_ b: BridgeState) -> some View {
     let ns = b.vulnerable[safe: 0] == true
     let ew = b.vulnerable[safe: 1] == true
@@ -93,11 +99,7 @@ struct ExtraTable: View {
         Text("Dealer · " + player(game.dealerSeat ?? 0))
       }.font(.subheadline)
       if let i = b.declarer {
-        let tricks = game.players.filter { $0.id % 2 == i % 2 }.reduce(0) { $0 + $1.tricksWon }
-        Text(
-          b.contract + " by " + player(i) + " · " + String(tricks) + "/"
-            + String(game.contract ?? 0)
-        ).bold()
+        Text(verbatim: contractLine(b.contract, i)).bold()
       }
       if let dummy = b.dummy, let hand = game.dummyHand {
         Text("Dummy · " + player(dummy))
