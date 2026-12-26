@@ -36,6 +36,14 @@ private let walnut = LinearGradient(
   ],
   startPoint: .leading, endPoint: .trailing)
 
+// Disabled points and trays still convey the board position. Keep them
+// at full contrast and reserve the colored rings for available moves.
+private struct BoardButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(configuration.isPressed ? 0.82 : 1)
+  }
+}
+
 private struct Piece: View {
   let seat: Int
   let size: CGFloat
@@ -130,14 +138,15 @@ struct CheckerTable: View {
       let h = geo.size.height
       if wide {
         let rail = min(212, max(164, w * 0.27))
+        let short = h < 222
         HStack(spacing: 10) {
           field.frame(width: w - rail - 10, height: h)
           VStack(spacing: 2) {
-            player(1 - seat)
+            player(1 - seat, short: short)
             Spacer(minLength: 0)
             controls(compact: h < 286)
             Spacer(minLength: 0)
-            player(seat)
+            player(seat, short: short)
           }.frame(width: rail, height: h)
         }
       } else {
@@ -161,7 +170,7 @@ struct CheckerTable: View {
     }
     return total
   }
-  private func player(_ i: Int) -> some View {
+  private func player(_ i: Int, short: Bool = false) -> some View {
     let active = i == game.currentPlayerSeat
     let target = i == seat && removal != nil
     let total = board.off[i]
@@ -169,27 +178,27 @@ struct CheckerTable: View {
     return Button {
       if target { send("move", removal) }
     } label: {
-      VStack(spacing: 3) {
+      VStack(spacing: short ? 1 : 3) {
         HStack(spacing: 6) {
-          Piece(seat: i, size: 17)
+          Piece(seat: i, size: short ? 14 : 17)
           Text(game.name(i)).bold().lineLimit(1).foregroundStyle(active ? Color.honey : .white)
           Spacer(minLength: 0)
           Text("\(pipCount(i)) pips").monospacedDigit().font(.caption)
-        }.font(.subheadline)
+        }.font(short ? .caption : .subheadline)
         HStack(spacing: 6) {
           OffRack(count: total, seat: i, active: target)
-          Text(target ? "Bear off ↗" : "\(total)/15 off")
+          Text("\(total)/15 off")
             .font(.system(size: wide ? 12 : 14, weight: .bold, design: .rounded))
             .foregroundStyle(target ? mintRing : .white).fixedSize()
         }
-      }.padding(.horizontal, wide ? 4 : 9).padding(.vertical, wide ? 3 : 6)
+      }.padding(.horizontal, wide ? 4 : 9).padding(.vertical, short ? 1 : wide ? 3 : 6)
         .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
         .overlay(
           RoundedRectangle(cornerRadius: 10).strokeBorder(
             target ? mintRing : .white.opacity(0.12), lineWidth: target ? 2 : 1)
         )
         .contentShape(Rectangle())
-    }.buttonStyle(.plain).disabled(!target)
+    }.buttonStyle(BoardButtonStyle()).disabled(!target)
       .accessibilityLabel("\(owner) bear-off tray, \(total) of 15, \(pipCount(i)) pips")
       .accessibilityIdentifier(i == seat ? "myOffTray" : "opponentOffTray")
   }
@@ -216,6 +225,7 @@ struct CheckerTable: View {
     .overlay {
       if board.roll.count == 2 {
         TableThrow(values: board.roll, opponent: game.currentPlayerSeat != seat)
+          .opacity(board.canUndo || choice != nil ? 0 : 1)
           .id(game.trickNumber).allowsHitTesting(false).accessibilityHidden(true)
       }
     }
@@ -258,7 +268,7 @@ struct CheckerTable: View {
       if let move { send("move", move) } else { choice = choice == p ? nil : p }
     } label: {
       BoardPoint(number: n, value: v, w: w, h: h, die: move?.die, source: source, picked: from == p)
-    }.buttonStyle(.plain).disabled(!source && move == nil)
+    }.buttonStyle(BoardButtonStyle()).disabled(!source && move == nil)
       .accessibilityLabel("Point \(n), \(abs(v)) checkers")
       .accessibilityValue(move.map { "Move here with \($0.die)" } ?? (source ? "Available" : ""))
   }
@@ -304,7 +314,7 @@ struct CheckerTable: View {
     let dice =
       board.roll.count == 2 && board.roll[0] == board.roll[1]
       ? Array(repeating: board.roll[0], count: 4) : board.roll
-    return VStack(spacing: 4) {
+    return VStack(spacing: compact ? 1 : 4) {
       Text(prompt).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.76).foregroundStyle(
         Color.honey)
       if !wide && !compact { Text(board.last).font(.caption).lineLimit(1).minimumScaleFactor(0.72) }

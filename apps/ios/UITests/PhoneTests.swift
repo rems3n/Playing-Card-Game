@@ -337,7 +337,9 @@ extension PhoneTests {
       XCTAssertTrue(theirs.isHittable)
       XCTAssertTrue(app.buttons["Bear off"].isHittable)
       XCTAssertTrue(app.buttons["Point 3, 0 checkers"].isEnabled)
-      let image = XCTAttachment(screenshot: app.screenshot())
+      // App-only captures can crop the rotated viewport to portrait bounds.
+      let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      image.name = orientation.isLandscape ? "Bear off landscape" : "Bear off portrait"
       image.lifetime = .keepAlways
       add(image)
     }
