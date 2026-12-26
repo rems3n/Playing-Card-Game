@@ -2,12 +2,15 @@ name: Gusty’s Cards iPhone
 on:
   push:
     branches: [feature/cardarena-ios, main]
-    paths: ['apps/ios/**', '.github/workflows/ios.yml']
+    paths: ['apps/ios/**', 'apps/mobile/assets/icon.png', '.github/workflows/ios.yml']
+  workflow_dispatch:
+    inputs:
+      testflight:
+        type: boolean
+        description: Upload the validated build on the iPhone release branch
+        default: false
 permissions:
   contents: read
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
 defaults:
   run:
     working-directory: apps/ios
@@ -43,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Check Gusty's Cards internal build status
@@ -52,31 +55,87 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: node ci/testflight-status.mjs
+  preflight:
+    if: "!startsWith(github.event.head_commit.message, '[ios-status] ') && !startsWith(github.event.head_commit.message, '[ios-setup] ')"
+    concurrency:
+      group: ios-checks-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Start batching window
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Check app inputs and release scripts
+        run: |
+          for script in ci/*.sh; do bash -n "$script"; done
+          test -s ../mobile/assets/icon.png
+          test -s project.yml
+          node --check ci/testflight-status.mjs
+      - name: Test TableCore on Linux
+        run: swift test
+      - name: Group rapid pushes before starting a Mac
+        if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[ios-beta] ') && !startsWith(github.event.head_commit.message, '[ios-wip] ')
+        run: |
+          remaining=$((90 - $(date +%s) + STARTED))
+          if (( remaining > 0 )); then sleep "$remaining"; fi
   validate:
-    if: "!startsWith(github.event.head_commit.message, '[ios-status] ')"
+    needs: preflight
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[ios-wip] '))
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      current: ${{ steps.latest.outputs.current }}
+    concurrency:
+      group: ios-simulator-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: macos-26
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v6
-      - run: swift test
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - run: brew install xcodegen
       - run: bash ci/prepare.sh
       - run: bash ci/test.sh build
       - run: bash ci/test.sh simulator
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: simulator-results
           path: apps/ios/build/*.xcresult
           retention-days: 5
+      - name: Skip superseded uploads
+        id: latest
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id')
+          latest=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+            -f branch="$GITHUB_REF_NAME" -f event=push -F per_page=1 --jq '.workflow_runs[0].id')
+          test -n "$latest"
+          if [[ "$latest" == "$GITHUB_RUN_ID" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer push superseded this build." >> "$GITHUB_STEP_SUMMARY"
+          fi
   beta:
-    if: github.ref == 'refs/heads/feature/cardarena-ios' && startsWith(github.event.head_commit.message, '[ios-beta] ')
+    if: github.ref == 'refs/heads/feature/cardarena-ios' && ((github.event_name == 'workflow_dispatch' && inputs.testflight) || (github.event_name == 'push' && needs.validate.outputs.current == 'true'))
+    concurrency: cards-testflight
+    outputs:
+      build: ${{ steps.version.outputs.build }}
     needs: validate
     environment: ios-beta
     runs-on: macos-26
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - run: brew install xcodegen
       - run: bash ci/prepare.sh
       - run: bash ci/beta.sh
@@ -88,9 +147,22 @@ jobs:
           IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+      - name: Record the uploaded build for status-only retries
+        id: version
+        run: echo "build=$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+  processing:
+    needs: beta
+    runs-on: ubuntu-24.04
+    environment: ios-beta
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Verify Apple processing and internal testing
         env:
+          UPLOADED_BUILD: ${{ needs.beta.outputs.build }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-        run: node ci/testflight-status.mjs "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+        run: node ci/testflight-status.mjs "$UPLOADED_BUILD"
