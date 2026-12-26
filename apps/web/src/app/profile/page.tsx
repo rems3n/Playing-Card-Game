@@ -52,6 +52,7 @@ interface DbProfile {
 }
 
 const games: Record<string, string> = {
+  bridge:"Bridge",
   "forty-fives": "Auction 45s",
   "seven-six": "Seven-Six",
   hearts: "Hearts",

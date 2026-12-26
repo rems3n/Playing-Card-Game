@@ -61,13 +61,15 @@ export async function userRoutes(fastify: FastifyInstance): Promise<void> {
 
       const gameStats: Record<string, { played: number; wins: number }> = {};
       for (const row of playerRows) {
+        if ((row.config as {tutorial?:boolean} | null)?.tutorial) continue;
         const gt = row.gameType;
         if (!gameStats[gt]) gameStats[gt] = { played: 0, wins: 0 };
         gameStats[gt].played++;
+        if (row.winnerSeat === -1) continue;
         const scores = row.finalScores as number[] | null;
         const teams = auctionTeamCount(scores?.length ?? 2, (row.config as { teamCount?: number } | null)?.teamCount ?? 2);
         if (
-          gt === "forty-fives" && row.winnerSeat != null
+          ["forty-fives","bridge","spades"].includes(gt) && row.winnerSeat != null
             ? row.winnerSeat >= 0 && row.seat % teams === row.winnerSeat % teams
             : scores?.length
               ? row.finalScore ===

@@ -29,6 +29,7 @@ export function Sidebar() {
           ...(signed
             ? [
                 ["/friends", "Friends"],
+                ["/leaderboard", "Standings"],
                 ["/profile", "Profile"],
               ]
             : [["/auth/login", "Sign in"]]),

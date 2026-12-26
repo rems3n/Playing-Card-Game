@@ -195,3 +195,37 @@ describe("Auction 45s trained computer seats", () => {
     ).toThrow("Invalid bot difficulty");
   });
 });
+
+it("pauses bridge across reload, locks dummy to declarer",async()=>{
+  const store=memoryStore();
+  const svc=new GameService(store,async()=>{});
+  const id=svc.createGame(GameType.Bridge,{tutorial:true});
+  for(let i=0;i<4;i++)await svc.joinGame(id,"socket"+i,"Player"+i,undefined,"p"+i);
+  await svc.startGame(id);
+  await svc.pause(id,0,true);
+  await expect(svc.placeFamilyBid(id,0,1)).rejects.toThrow("Resume");
+  const loaded=new GameService(store,async()=>{});
+  expect((await loaded.getVisibleState(id,0)).pausedBy).toBe(0);
+  await svc.pause(id,3,false);
+  for(const [i,b] of [5,0,0,0].entries())await svc.placeFamilyBid(id,i,b);
+  const lead=(await svc.getVisibleState(id,1)).legalMoves[0];
+  await svc.playCard(id,1,lead);
+  const view=await svc.getVisibleState(id,0);
+  expect(view.guide?.moves.length).toBe(13);
+  await expect(svc.playCard(id,2,view.legalMoves[0])).rejects.toThrow("control");
+  await svc.playCard(id,0,view.legalMoves[0]);
+  expect((await svc.getVisibleState(id,1)).dummyHand).toHaveLength(12);
+});
+it("finishes an all-bot Bridge game and respects pause before the computer call",async()=>{
+  const svc=new GameService(memoryStore(),async()=>{});
+  const id=svc.createGame(GameType.Bridge);
+  await svc.fillWithAI(id,AIDifficulty.Intermediate);
+  await svc.startGame(id);
+  const room=svc.getRoomSync(id)!;
+  room.engine.getState().pausedBy=0;
+  await svc.executeAITurns(id);
+  expect(room.engine.getState().bridge!.calls).toHaveLength(0);
+  room.engine.getState().pausedBy=undefined;
+  await svc.executeAITurns(id);
+  expect(room.engine.getState().phase).toBe(GamePhase.GameOver);
+});

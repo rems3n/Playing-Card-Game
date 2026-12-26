@@ -6,6 +6,7 @@ import "./readability.css";
 import "./players.css";
 import "./video.css";
 import "./backgammon.css";
+import "./desk.css";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Sidebar } from "@/components/Sidebar";
 

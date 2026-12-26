@@ -23,7 +23,7 @@ export default function Home() {
   const seatChoices = game === GameType.Backgammon ? [2] :
     game === GameType.FortyFives
       ? [2, 3, 4, 5, 6, 7]
-      : game === GameType.Hearts || game === GameType.Spades
+      : game === GameType.Bridge || game === GameType.Hearts || game === GameType.Spades
         ? [4]
         : game === GameType.Rummy
           ? [2, 3, 4, 5, 6]
@@ -47,19 +47,14 @@ export default function Home() {
     !auction && level === AIDifficulty.Intermediate
       ? "Medium"
       : level[0].toUpperCase() + level.slice(1);
-  const [mode, setMode] = useState<"friends" | "practice" | "join">("friends");
+  const [mode, setMode] = useState<"friends" | "practice" | "join" | "learn">("friends");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [resume, setResume] = useState<string | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("game") === "backgammon")
-      setGame(GameType.Backgammon);
-    if (
-      new URLSearchParams(window.location.search).get("game") ===
-      GameType.SevenSix
-    )
-      setGame(GameType.SevenSix);
+    const requested=new URLSearchParams(window.location.search).get("game");
+    if(Object.values(GameType).includes(requested as GameType))setGame(requested as GameType);
   }, []);
   useEffect(() => {
     const saved = localStorage.getItem("cardarena-name");
@@ -133,6 +128,7 @@ export default function Home() {
         return;
       }
       const config = {
+        tutorial:mode==="learn",
         maxPlayers: seats,
         targetScore:
           {
@@ -162,6 +158,7 @@ export default function Home() {
   const games = {
     [GameType.FortyFives]: "Auction 45s",
     [GameType.SevenSix]: "Seven-Six",
+    [GameType.Bridge]: "Bridge",
     [GameType.Hearts]: "Hearts",
     [GameType.Spades]: "Spades",
     [GameType.Rummy]: "Rummy",
@@ -187,7 +184,7 @@ export default function Home() {
             <span>2 players · Bear off all 15 checkers first</span>
           ) : game === GameType.FortyFives ? (
             <span>{seats % 2 ? "Cut-throat · Every player for themselves" : "Kitty & draw · First to 120"}</span>
-          ) : game === GameType.SevenSix ? (
+          ) : game === GameType.Bridge ? (<span>Two pairs · Four deals · Duplicate scoring</span>) : game === GameType.SevenSix ? (
             <span>7 cards down to 1 and back · 13 hands</span>
           ) : (
             <span>Play with friends or practice with bots</span>
@@ -202,7 +199,7 @@ export default function Home() {
           </Link>
         )}
         <div className="mode-switch" role="group" aria-label="Play mode">
-          {(["friends", "join", "practice"] as const).map((m) => (
+          {(["friends", "join", "practice", "learn"] as const).map((m) => (
             <button
               key={m}
               disabled={busy}
@@ -212,7 +209,7 @@ export default function Home() {
                 setError("");
               }}
             >
-              {m === "friends" ? "Host" : m === "join" ? "Join" : "Practice"}
+              {m === "friends" ? "Host" : m === "join" ? "Join" : m==="learn"?"Tutorial":"Practice"}
             </button>
           ))}
         </div>
@@ -228,7 +225,7 @@ export default function Home() {
               ? "Create a table, then invite friends."
               : mode === "join"
                 ? "Enter the code or paste the link from your host."
-                : "Play against the computer at your own pace."}
+                : mode==="learn"?"Play with a coach. Compare moves, ask why and test your strategy.":"Play against the computer at your own pace."}
           </p>
           <label>
             Your name
@@ -319,20 +316,16 @@ export default function Home() {
                 ? "Create a private table"
                 : mode === "join"
                   ? "Join table"
-                  : "Start practice"}{" "}
+                  : mode==="learn"?"Start tutorial":"Start practice"}{" "}
             <span aria-hidden>→</span>
           </button>
         </form>
+        <div className="club-links">{session?.user?<Link href="/leaderboard">Groups & leaderboards →</Link>:<Link href="/auth/login?create=1">Create a free account to save scores and lessons →</Link>}</div>
         {!connection.connected && (
           <p role="status">
             {connection.message || "Connecting…"}{" "}
             <button onClick={connection.retry}>Retry</button>
           </p>
-        )}
-        {!session?.user && (
-          <Link className="opt-in" href="/auth/login?create=1">
-            <b>Create account</b> to save games and friends
-          </Link>
         )}
         <footer>
           <ReadingSize /> <Link href="/rules">How to play →</Link>

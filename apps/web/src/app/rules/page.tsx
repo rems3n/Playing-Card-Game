@@ -6,6 +6,7 @@ import { ReadingSize } from "@/components/ReadingSize";
 import { RulesModal } from "@/components/RulesModal";
 
 const GAMES = [
+  {type:"bridge" as const,title:"Bridge",tagline:"Bid a contract with your partner",players:"4 players",difficulty:"Partnership strategy",color:"var(--accent-green)",icon:"♣",summary:"Four deals with duplicate scoring. Win six tricks plus your contract level."},
   {
     type: "backgammon" as const, title: "Backgammon", tagline: "Race your checkers home",
     players: "2 players", difficulty: "Strategy and dice", color: "var(--accent-green)", icon: "⚄",
@@ -70,7 +71,7 @@ const GAMES = [
 
 export default function RulesPage() {
   const [activeGame, setActiveGame] = useState<
-    "seven-six" | "forty-fives" | "hearts" | "spades" | "rummy" | "backgammon" | null
+    "seven-six" | "forty-fives" | "hearts" | "spades" | "rummy" | "backgammon" | "bridge" | null
   >(null);
 
   return (

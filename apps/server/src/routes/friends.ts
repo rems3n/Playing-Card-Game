@@ -1,3 +1,4 @@
+import {clubRoutes} from "./club.js";
 import { requireAuth } from "../middleware/auth.js";
 import type { FastifyInstance } from "fastify";
 import { and, eq, or, inArray, gt, desc, ne, isNull } from "drizzle-orm";
@@ -103,6 +104,7 @@ async function list(me: string) {
 }
 export async function friendRoutes(app: FastifyInstance) {
   app.addHook("preHandler", requireAuth);
+  clubRoutes(app);
   app.get("/api/friends", async (req, reply) => {
     reply.header("Cache-Control", "no-store");
     return list(req.user.id);

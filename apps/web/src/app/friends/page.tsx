@@ -12,7 +12,7 @@ export default function FriendsPage() {
         <ReadingSize />
       </div>
       {status === "authenticated" ? (
-        <FriendsList />
+        <><Link className="button secondary" href="/leaderboard">Groups & leaderboards</Link><FriendsList /></>
       ) : status === "loading" ? (
         <p>Loading…</p>
       ) : (

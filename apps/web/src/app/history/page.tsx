@@ -12,7 +12,7 @@ interface Result {
   myScore: number;
   winnerSeat?: number | null;
   mySeat: number;
-  config?: { teamCount?: number };
+  config?: { tutorial?: boolean; teamCount?: number };
   finalScores: number[];
   completedAt: string;
   players: {
@@ -162,12 +162,12 @@ function GameHistory() {
               ? Math.min(...game.finalScores)
               : Math.max(...game.finalScores);
             const tied =
-              game.gameType === "seven-six" &&
+              (game.gameType === "seven-six" || game.gameType === "bridge") &&
               game.myScore === best &&
               game.finalScores.filter((score) => score === best).length > 1;
             const teams = auctionTeamCount(game.finalScores.length, game.config?.teamCount ?? 2);
             const won =
-              game.gameType === "forty-fives" && game.winnerSeat != null
+              ["forty-fives","bridge","spades"].includes(game.gameType) && game.winnerSeat != null
                 ? game.winnerSeat >= 0 &&
                   game.mySeat % teams === game.winnerSeat % teams
                 : game.myScore === best;
@@ -179,10 +179,10 @@ function GameHistory() {
                       {{
                         "seven-six": "Seven-Six",
                         "forty-fives": "45s",
-                        hearts: "Hearts",
+                        bridge:"Bridge",backgammon:"Backgammon",hearts: "Hearts",
                         spades: "Spades",
                         rummy: "Rummy",
-                      }[game.gameType] ?? game.gameType}
+                      }[game.gameType] ?? game.gameType}{game.config?.tutorial ? " · Tutorial" : ""}
                     </strong>
                     <small>
                       {new Date(game.completedAt).toLocaleDateString(
@@ -206,8 +206,8 @@ function GameHistory() {
                           {p.displayName}
                           {p.seatPosition === game.mySeat ? " (you)" : ""}
                           {p.isAi ? " · Bot" : ""}
-                          {game.gameType === "forty-fives" ||
-                          game.gameType === "spades"
+                          {(game.gameType === "forty-fives" && game.finalScores.length > teams) ||
+                          game.gameType === "bridge" || game.gameType === "spades"
                             ? ` · Team ${"ABC"[p.seatPosition % teams]}`
                             : ""}
                         </span>

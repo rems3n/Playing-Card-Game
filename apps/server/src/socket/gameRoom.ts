@@ -1,3 +1,4 @@
+import {answer} from "../services/Coach.js";
 import { Backgammon } from "../services/Backgammon.js";
 import { attachTableChat } from "./tableChat.js";
 import { v4 as uuidv4 } from "uuid";
@@ -40,6 +41,7 @@ const defaultInviteService = new InviteService(
 );
 
 const PLAYERS_PER_GAME: Record<string, number> = {
+  bridge: 4,
   backgammon: 2,
   hearts: 4,
   spades: 4,
@@ -370,7 +372,7 @@ export function setupGameHandlers(
     const loadRoom = async (id: string) => {
       const room = await rooms.load(id);
       if (room) {
-        if (room.gameType === GameType.FortyFives)
+        if ([GameType.FortyFives,GameType.Spades,GameType.Bridge].includes(room.gameType))
           room.players.forEach((p, i) => {
             p.position ??= i;
           });
@@ -431,7 +433,7 @@ export function setupGameHandlers(
               (_, i) => i,
             ).find((i) => !room.players.some((p) => p.position === i));
             room.players.push(
-              room.gameType === GameType.FortyFives
+              [GameType.FortyFives,GameType.Spades,GameType.Bridge].includes(room.gameType)
                 ? { ...participant(), position }
                 : participant(),
             );
@@ -471,7 +473,7 @@ export function setupGameHandlers(
           if (
             !room ||
             room.gameId ||
-            room.gameType !== GameType.FortyFives ||
+            ![GameType.FortyFives,GameType.Spades,GameType.Bridge].includes(room.gameType) ||
             !room.players.some(
               (p) => p.id === room.hostId && p.socketId === socket.id,
             )
@@ -680,7 +682,6 @@ export function setupGameHandlers(
       }
     });
 
-    // ── Play a card ──
     // ── Replace disconnected player with AI ──
     socket.on("game:replace_with_ai", async (data) => {
       const { gameId, seatIndex } = data;
@@ -815,6 +816,25 @@ export function setupGameHandlers(
       }
     });
 
+    socket.on("game:pause",async ({gameId,paused})=>{
+      try {
+        const seat=await gameService.getSeatForSocket(gameId,socket.id);
+        if(seat===undefined)throw Error("Join the table to pause.");
+        await gameService.pause(gameId,seat,paused);
+        await broadcastStates(io,gameService,gameId);
+        if(!paused)await handleAITurns(io,gameService,gameId);
+      }catch(err){socket.emit("game:error",{code:"PAUSE_FAILED",message:err instanceof Error?err.message:"Could not pause."})}
+    });
+    socket.on("game:ask",async ({gameId,question,cards})=>{
+      try {
+      const seat=await gameService.getSeatForSocket(gameId,socket.id);
+      if(seat===undefined||typeof question!=="string"||question.length>450)return;
+      const view=await gameService.getVisibleState(gameId,seat);
+      if(!view.config.tutorial||!view.guide)return;
+      socket.emit("game:answer",{gameId,answer:answer(view,question,Array.isArray(cards)?cards.slice(0,2):[])});
+      } catch { socket.emit("game:answer",{gameId,answer:"Rejoin the table to refresh your hand."}); }
+    });
+
     // ── Play a card ──
     socket.on("game:board", async (data) => {
       try {
@@ -823,6 +843,7 @@ export function setupGameHandlers(
         const seat = room?.socketSeats.get(socket.id);
         if (!room || !(room.engine instanceof Backgammon) || seat === undefined ||
             room.playerSockets.get(seat) !== socket.id) throw Error("Join this table first.");
+        if(room.engine.getState().pausedBy!==undefined)throw Error("Resume the game first.");
         room.engine.act(seat,action);
         await gameService.saveRoom(gameId);
         await broadcastStates(io,gameService,gameId);
@@ -844,11 +865,12 @@ export function setupGameHandlers(
           return;
         }
 
+        const from = await gameService.getCurrentSeat(gameId);
         const trick = await gameService.playCard(gameId, seat, card);
         const room = await gameService.getRoom(gameId);
         if (!room) return;
         io.to(gameId).emit("game:card_played", {
-          seatIndex: seat,
+          seatIndex: from,
           card,
           nextSeat: room.engine.getState().currentPlayerSeat,
         });
@@ -949,7 +971,7 @@ export function setupGameHandlers(
 
         const room = await gameService.getRoom(gameId);
         if (
-          room?.gameType === GameType.SevenSix ||
+          room?.gameType === GameType.Bridge || room?.gameType === GameType.SevenSix ||
           room?.gameType === GameType.FortyFives
         ) {
           await gameService.placeFamilyBid(gameId, seat, bid);
@@ -1226,7 +1248,7 @@ export function setupGameHandlers(
           if (
             !old ||
             seat === undefined ||
-            (old.gameType !== GameType.FortyFives && old.gameType !== GameType.SevenSix && old.gameType !== GameType.Backgammon) ||
+
             old.engine.getState().phase !== GamePhase.GameOver ||
             typeof ready !== "boolean"
           )
@@ -1445,6 +1467,7 @@ async function handleAITurns(
   const state = room.engine.getState();
 
   if (state.phase === GamePhase.GameOver) {
+    await gameService.waitForTrickReview(gameId);
     await finalizeGame(io, gameService, gameId);
     return;
   }

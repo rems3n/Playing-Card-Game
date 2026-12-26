@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useSocket } from "@/hooks/useSocket";
 import { useGameStore } from "@card-game/shared-store";
+import {TableTools} from "@/components/game/TableTools";
 import { GameBoard } from "@/components/game/GameBoard";
 
 export default function GamePage() {
@@ -58,7 +59,7 @@ export default function GamePage() {
 
   return (
     <div className="h-full">
-      <GameBoard />
+      <TableTools><GameBoard /></TableTools>
     </div>
   );
 }

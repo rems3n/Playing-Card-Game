@@ -121,6 +121,7 @@ export default function WaitingRoom() {
   const gameName =
     (
       {
+        bridge:"Bridge",
         "forty-fives": "Auction 45s",
         "seven-six": "Seven-Six",
         hearts: "Hearts",
@@ -342,10 +343,10 @@ export default function WaitingRoom() {
                   {room.players.length} of {room.maxPlayers} seats taken
                 </span>
               </div>
-              {manage && host && room.gameType === "forty-fives" && (
+              {manage && host && ["forty-fives","bridge","spades"].includes(room.gameType) && (
                 <p className="ca-help">
                   {swap === null
-                    ? "Tap two seat numbers to switch players. Everyone will need to confirm again."
+                    ? "Change teams by tapping two seat numbers. Everyone will need to confirm again."
                     : "Choose a second seat, or tap the same number to cancel."}
                 </p>
               )}
@@ -357,7 +358,7 @@ export default function WaitingRoom() {
                     className={"waiting-seat " + (!p ? "empty" : "")}
                     key={i}
                   >
-                    {manage && host && room.gameType === "forty-fives" && (
+                    {manage && host && ["forty-fives","bridge","spades"].includes(room.gameType) && (
                       <button
                         className="ca-seat"
                         disabled={
@@ -388,7 +389,7 @@ export default function WaitingRoom() {
                           : "Open seat"}
                       </strong>
                       <small>
-                        {room.gameType === "forty-fives" && room.maxPlayers > teamCount
+                        {["forty-fives","bridge","spades"].includes(room.gameType) && room.maxPlayers > teamCount
                           ? "Team " + "ABC"[i % teamCount] +
                             (i % teamCount === me.seatIndex % teamCount ? " · Your team" : "")
                           : room.gameType === "forty-fives" && room.maxPlayers % 2 ? "Cut-throat · Solo" : "Seat " + (i + 1)}

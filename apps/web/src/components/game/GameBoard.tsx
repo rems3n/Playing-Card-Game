@@ -13,6 +13,7 @@ import {
 import { useSocket } from "@/hooks/useSocket";
 import { useGameStore } from "@card-game/shared-store";
 import { useConnection } from "../ConnectionProvider";
+import { BridgeTable } from "./BridgeTable";
 import { BackgammonTable } from "./BackgammonTable";
 import { SevenSixTable } from "./SevenSixTable";
 import { AuctionTable } from "./AuctionTable";
@@ -230,6 +231,7 @@ function FamilyTable() {
     <MediaPanel media={media} currentPlayerSeat={state.currentPlayerSeat}
       open={callOpen} onOpenChange={setCallOpen} />
   ) : null;
+  if (state.gameType===GameType.Bridge)return <BridgeTable s={state} call={call}/>;
   if (state.gameType === GameType.Backgammon)
     return <BackgammonTable key={state.gameId} state={state} call={call} />;
   if (state.gameType === GameType.SevenSix)
@@ -577,6 +579,10 @@ familyGame && !done && (
                 </div>
               ) : state.phase === GamePhase.Bidding && !done ? (
                 <div className="bid-surface">
+                  {state.gameType===GameType.Spades&&<div className="bid-order">{state.players.map((_,j)=>{
+                    const i=(j+1+(state.dealerSeat??0))%4;
+                    return <div key={i} data-current={state.currentPlayerSeat===i}>{j+1} · Team {"AB"[i%2]} · {state.players[i].displayName}{i===state.dealerSeat?" · Dealer":""} <b>{state.bids?.[i]??"–"}</b></div>
+                  })}</div>}
                   <BiddingPanel
                     key={`${state.roundNumber}:${state.currentPlayerSeat}:${state.declarerSeat}`}
                     gameState={state}

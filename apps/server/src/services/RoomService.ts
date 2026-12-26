@@ -86,6 +86,7 @@ export class RoomService {
     const seats: Partial<Record<GameType, number[]>> = {
       [GameType.SevenSix]: [2, 3, 4, 5, 6, 7],
       [GameType.FortyFives]: [2, 3, 4, 5, 6, 7],
+      [GameType.Bridge]: [4],
       [GameType.Backgammon]: [2],
       [GameType.Hearts]: [4],
       [GameType.Spades]: [4],
@@ -100,6 +101,7 @@ export class RoomService {
     // The score a game ends at, where it ends on a score at all.
     const defaults: Partial<Record<GameType, number>> = {
       [GameType.FortyFives]: 120,
+      [GameType.Bridge]: 0,
       [GameType.Backgammon]: 1,
       [GameType.Hearts]: 100,
       [GameType.Spades]: 500,

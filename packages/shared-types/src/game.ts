@@ -31,6 +31,7 @@ export interface Card {
 // ── Game types ──
 
 export enum GameType {
+  Bridge = "bridge",
   Backgammon = "backgammon",
   Hearts = "hearts",
   Spades = "spades",
@@ -117,6 +118,7 @@ export function auctionTeamCount(seats: number, saved?: number): number {
 }
 
 export interface GameConfig {
+  tutorial?: boolean;
   gameType: GameType;
   maxPlayers: number;
   targetScore: number;
@@ -125,7 +127,24 @@ export interface GameConfig {
   aiDifficulty?: AIDifficulty;
 }
 
+export interface BridgeState {
+  calls: {seat:number; bid:number; label:string}[];
+  vulnerable: boolean[];
+  bid: number;
+  bidder: number;
+  factor: number;
+  contract: string;
+  declarer?: number;
+  dummy?: number;
+}
+export interface Guide {
+  title:string; rules:string[]; ranks:string[]; trump:string[];
+  tip:string; moves:{label:string;why:string}[];
+  quiz:{question:string;choices:string[];answer:number;why:string};
+}
 export interface AuctionProgress {
+  bridge?: BridgeState;
+  pausedBy?: number;
   playoffTeams?: number[];
   auctionStats?: { tricks: number; high: number; contracts: number; made: number }[];
 }
@@ -181,6 +200,9 @@ export interface BackgammonState {
 }
 export interface VisibleGameState extends AuctionProgress {
   suggestedCard?: Card;
+  guide?: Guide;
+  dummyHand?: Card[];
+  controller?: number;
   backgammon?: BackgammonState;
   gameId: string;
   gameType: GameType;

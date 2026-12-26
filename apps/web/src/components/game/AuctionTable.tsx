@@ -102,15 +102,10 @@ export function AuctionTable({
   );
   const isTrump = (c: Card) => trump && (trump === c.suit || id(c) === "A♥");
   const min = s.minKeep ?? 1;
-  const recommended = s.myHand.filter((c) => isTrump(c) || c.rank === 13);
   const numbers = trump && !red(trump) ? [2,3,4,6,7,8,9,10] : [10,9,8,7,6,4,3,2];
   const trumpRanks = [5, 11, "A♥", 14, 13, 12, ...numbers];
   const top = (c: Card) => trumpRanks.indexOf(id(c) === "A♥" ? "A♥" : c.rank);
-  const defaults = [
-    ...recommended.filter(isTrump).sort((a, b) => top(a) - top(b)),
-    ...recommended.filter((c) => !isTrump(c)),
-    ...s.myHand.filter((c) => !recommended.includes(c)),
-  ].slice(0, Math.min(5, Math.max(min, recommended.length)));
+  const defaults = s.myHand.filter(isTrump).sort((a,b)=>top(a)-top(b)).slice(0,5);
   const keep =
     s.myKeep ?? (picked?.round === roundNumber ? picked.cards : defaults);
   const selected = s.legalMoves.find((c) => id(c) === value);
@@ -411,12 +406,13 @@ export function AuctionTable({
                 {draw && marker}
                 <h1 role="status">{prompt()}</h1>
                 {auction && bidder === undefined && (
-                  <div className="ca-bidders">
-                    {players.map(({ seatIndex: i }) => {
+                  <div className="ca-bidders" aria-label="Bids clockwise from dealer’s left">
+                    {players.map((_,j) => {
+                      const i=((s.dealerSeat??players.length-1)+1+j)%players.length;
                       const bid = s.bids?.[i];
                       return (
                         <span data-current={i === turn} key={i}>
-                          {tableName(i)}{" "}
+                          {j+1} · {tableName(i)}{i===s.dealerSeat?" · Dealer":""}{" "}
                           <b>{!stillIn(i) ? "Out" : bid == null ? "…" : bid < 0 ? "Pass" : bid}</b>
                         </span>
                       );

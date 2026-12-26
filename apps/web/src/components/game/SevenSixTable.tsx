@@ -282,7 +282,7 @@ export function SevenSixTable({
                         }
                       >
                         <span>
-                          {seatName(i)}
+                          {j+1} · {seatName(i)}
                           {i === s.dealerSeat && <small> · Dealer</small>}
                         </span>
                         <b>{bids[i] ?? "–"}</b>

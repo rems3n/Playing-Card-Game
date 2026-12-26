@@ -46,7 +46,7 @@ export interface SerializedGame {
 export class GameStateStore {
   /** Save a game to Redis. */
   async save(gameId: string, data: SerializedGame): Promise<void> {
-    await redis.set(`${PREFIX}:${gameId}`, JSON.stringify(data), "EX", TTL);
+    await redis.set(`${PREFIX}:${gameId}`, JSON.stringify(data), "EX", (data.engineData.state as {pausedBy?:number})?.pausedBy!==undefined ? 7*86400 : TTL);
     // Also track active game IDs
     await redis.sadd(`${PREFIX}:active`, gameId);
   }

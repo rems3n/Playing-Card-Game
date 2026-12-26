@@ -4,7 +4,7 @@ import { Dialog } from "./Dialog";
 
 interface RulesModalProps {
   classic?: boolean;
-  gameType: "hearts" | "spades" | "forty-fives" | "rummy" | "seven-six" | "backgammon";
+  gameType: "hearts" | "spades" | "forty-fives" | "rummy" | "seven-six" | "backgammon" | "bridge";
   open: boolean;
   onClose: () => void;
 }
@@ -293,6 +293,15 @@ const RULES: Record<string, typeof HEARTS_RULES> = {
   hearts: HEARTS_RULES,
   spades: SPADES_RULES,
   "forty-fives": FORTY_FIVES_RULES,
+  bridge: {
+    title:"Bridge",overview:"Partners sit opposite. Bid and play four boards with duplicate scoring.",
+    players:"4 players in two pairs",deck:"52 cards, 13 each",goal:"Earn the most points across four deals.",
+    sections:[
+      {heading:"Auction",items:["The dealer calls first. Go clockwise. Bid higher in level or strain (♣ ♦ ♥ ♠ NT), pass, double an opposing bid or redouble a doubled contract. Three passes close the auction. Four opening passes score zero."]},
+      {heading:"Play",items:["The first player on the declaring side to name the final strain is declarer. The player to their left leads. Declarer plays dummy after the opening lead. Follow suit if possible. Highest trump wins, otherwise the highest card in the led suit wins."]},
+      {heading:"Scoring",items:["Take six plus the level. Contract points are 20 per minor, 30 per major and 40 then 30 in NT. Vulnerability, doubles, overtricks, games and slams affect the score."]}
+    ]
+  },
   backgammon: {
     title: "Backgammon", overview: "Your checkers travel from 24 toward 1. The other player moves the opposite way.",
     players: "2 players", deck: "30 checkers and 2 dice", goal: "Bear off all 15 checkers first.",

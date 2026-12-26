@@ -29,6 +29,13 @@
       "when": 1797797445205,
       "tag": "0003_player_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798245100000,
+      "tag": "0004_clubs",
+      "breakpoints": true
     }
   ]
 }

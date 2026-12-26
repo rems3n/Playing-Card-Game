@@ -63,6 +63,8 @@ export interface ClientToServerEvents {
     roundNumber: number;
     cards: Card[];
   }) => void;
+  "game:pause": (data: {gameId:string; paused:boolean}) => void;
+  "game:ask": (data:{gameId:string; question:string; cards?:string[]}) => void;
   "game:join": (data: { gameId: string }) => void;
   "game:leave": (data: { gameId: string }) => void;
   "game:board": (data: {gameId: string; action: import("./game.js").BoardAction}) => void;
@@ -138,6 +140,7 @@ export interface ClientToServerEvents {
 // ── Server → Client events ──
 
 export interface ServerToClientEvents {
+  "game:answer": (data:{gameId:string; answer:string})=>void;
   "game:state": (state: VisibleGameState) => void;
   "game:card_played": (data: {
     seatIndex: number;
