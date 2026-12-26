@@ -17,6 +17,30 @@ final class PhoneTests: XCTestCase {
     XCTAssertTrue(app.navigationBars["My games"].waitForExistence(timeout: 4))
   }
 
+  func testAuctionLessonAndRanks() throws {
+    let app = XCUIApplication()
+    var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Hands.auction.utf8)) as? [String:Any])
+    state["config"] = ["tutorial": true, "maxPlayers": 4, "targetScore": 120] as [String:Any]
+    let tip = "Play 2♦. None of your cards can beat K♣. Save your stronger cards for later."
+    let guide: [String:Any] = [
+      "title": "Auction 45s", "rules": [], "tip": tip, "moves": [],
+      "quiz": ["question":"Which card wins?", "choices":["5♣","J♣"], "answer":0, "why":"The 5 wins."] as [String:Any],
+      "ranks": ["♥ K Q J"], "trump": ["5♣","J♣","A♥"],
+      "auctionRanks": ["C":["trump":["5♣","J♣","A♥"],"plain":["K♣","Q♣","J♣"]]]
+    ]
+    state["guide"] = guide
+    app.launchEnvironment["TEST_HAND"] = String(decoding: try JSONSerialization.data(withJSONObject: state), as: UTF8.self)
+    app.launch()
+    let hint = app.staticTexts["auctionLesson"]
+    XCTAssertTrue(hint.waitForExistence(timeout: 15))
+    XCTAssertEqual(hint.label, tip)
+    XCTAssertGreaterThan(hint.frame.height, 32)
+    app.buttons["Trump & ranks"].tap()
+    XCTAssertTrue(app.staticTexts["Strongest"].waitForExistence(timeout: 4))
+    XCTAssertTrue(app.staticTexts["Ace of hearts, third strongest trump"].exists)
+    XCTAssertTrue(app.staticTexts["Weakest"].exists)
+  }
+
   func testBackgammonChoice() {
     let app = XCUIApplication()
     app.launch()

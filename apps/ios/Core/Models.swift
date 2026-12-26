@@ -85,6 +85,8 @@ struct Trick: Decodable {
 }
 struct LayOff: Decodable { let ownerSeat: Int, meldIndex: Int, card: Card }
 struct TutorialGuide: Decodable {
+  struct SuitRanks: Decodable { let trump, plain: [String] }
+  let auctionRanks: [String: SuitRanks]?
   struct Move: Decodable { let label, why: String }
   struct Quiz: Decodable { let question: String, choices: [String], answer: Int, why: String }
   let title, tip: String

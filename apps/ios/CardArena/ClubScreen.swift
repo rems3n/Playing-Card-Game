@@ -86,11 +86,16 @@ struct DeskTools: View {
     if let g = game.guide {
       VStack(spacing: 0) {
         if game.config?.tutorial == true {
-          Button {
-            panel = .coach
-          } label: {
-            Text(g.tip).font(.subheadline.bold()).lineLimit(1).foregroundStyle(Color.honey)
-              .padding(.horizontal).frame(maxWidth: .infinity, minHeight: 32)
+          if game.is45 {
+            Text(g.tip).font(.subheadline.weight(.medium)).foregroundStyle(Color.honey)
+              .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, 12).padding(.vertical, 6)
+              .frame(maxWidth: .infinity).accessibilityIdentifier("auctionLesson")
+          } else {
+            Button { panel = .coach } label: {
+              Text(g.tip).font(.subheadline.bold()).lineLimit(1).foregroundStyle(Color.honey)
+                .padding(.horizontal).frame(maxWidth: .infinity, minHeight: 32)
+            }
           }
         }
         HStack(spacing: 10) {
@@ -124,7 +129,8 @@ struct StudyScreen: View {
   private func submit(_ i: Int, _ quiz: TutorialGuide.Quiz, _ game: Game) {
     guard feedback.isEmpty else { return }
     let correct = i == quiz.answer
-    feedback = (correct ? "Correct. " : "Try " + quiz.choices[quiz.answer] + ". ") + quiz.why
+    let answer = quiz.choices[quiz.answer]
+    feedback = (correct ? "Correct. " : "The correct answer is “" + answer + (answer.hasSuffix(".") ? "” " : "”. ")) + quiz.why
     guard arena.signedIn else {
       saved = "Create an account to track future quizzes."
       return
@@ -147,7 +153,11 @@ struct StudyScreen: View {
     NavigationStack {
       if let match = arena.match, let g = match.guide {
         List {
-          if ranks {
+          if ranks, match.is45, let chart = g.auctionRanks {
+            AuctionRanks(ranks: chart, trump: match.trumpSuit)
+              .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
+          } else if ranks {
+            if match.is45 { Text("The ace of hearts is always the third strongest trump.") }
             if !g.trump.isEmpty {
               Section("Trump · strongest first") {
                 ForEach(g.trump.indices, id: \.self) { i in
@@ -159,7 +169,7 @@ struct StudyScreen: View {
               ForEach(g.ranks, id: \.self) { row in Text(row) }
             }
           } else {
-            Section("At this table") {
+            Section(match.is45 ? "What to do now" : "At this table") {
               Text(g.tip)
               DisclosureGroup("Strategy and rules") {
                 ForEach(g.rules, id: \.self) { text in Text(text) }

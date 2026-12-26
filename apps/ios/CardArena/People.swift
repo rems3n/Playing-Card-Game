@@ -322,40 +322,32 @@ struct RuleBook: View {
         CheckerSections()
       } else if game == .auction {
         Section("First to 120") {
-          Text(
-            "Three, five or seven play cut-throat. Each scores individually. Two play head-to-head. Four or six play with partners across the table. Six players form three pairs in seats 1 and 4, 2 and 5, 3 and 6. Each trick is worth 5 points. Whoever plays the highest trump of the hand earns 5 more."
-          )
+          Text("A trick is one card from each player. A hand lasts five tricks. Your bid is the number of points you expect to earn in that hand.")
+          Text("With four or six players, you play in pairs. With two, three, five or seven players, you keep your own score.")
         }
-        Section("Bid and draw") {
-          Text(
-            "Starting left of the dealer, pass or raise to 15, 20, 25 or 30. If everyone passes, the dealer takes 15."
-          )
-          Text(
-            "The winner chooses trump and picks up the three-card kitty. Everyone chooses which cards to keep. Keep 1–5 cards, 2–5 with six or 3–5 with seven players. Draw back to five. The bidder leads."
-          )
+        Section("Bid for the hand") {
+          Text("Each player gets five cards. The player to the dealer’s left bids first. Each player has one turn to pass or bid more than the last player. You can bid 15, 20, 25 or 30 points. If everyone else passes, the dealer must bid 15.")
+          Text("The highest bidder chooses the trump suit. Any trump beats any non-trump card. The bidder then takes three extra cards called the kitty.")
         }
-        Section("Trumps, strongest first") {
-          Text("5  J  A♥  A  K  Q").bold()
-          Text("Black trumps then go 2, 3, 4, 6, 7, 8, 9, 10. Red trumps go 10, 9, 8, 7, 6, 4, 3, 2.")
-          Text("The ace of hearts is always trump. Count it once if hearts are trump.")
+        Section("Choose which cards to keep") {
+          Text("Tap a card to add or remove a check mark. You keep the checked cards. Keep at least one and at most five. With six players, keep at least two. With seven players, keep at least three.")
+          Text("When everyone confirms, each player draws enough cards to have five. The bidder plays first.")
         }
-        Section("Plain suits") {
-          Text(
-            "K, Q, J lead each suit. In black suits the ace comes next, then 2 through 10. A black 2 beats a 3 even in trump. In red suits count down from 10 to 2. A plain ace of diamonds is lowest."
-          )
+        Section("Play a trick") {
+          Text("If the first player plays a non-trump card, play the same suit or a trump. If you have no cards in the first suit, you can play any card.")
+          Text("If the first player plays a trump, play a trump if you have one. You can play a different suit only if every trump you have is one of the top three and beats the first card.")
+          Text("Suppose spades are trump and J♠ is your only trump. If the first card is K♠, you can save J♠ even if someone plays 5♠ later. If the first card is 5♠, you must play J♠.")
+          Text("The strongest trump wins. If no one plays a trump, the strongest card in the first suit wins. The winner starts the next trick.")
         }
-        Section("Follow suit or play trump") {
-          Text(
-            "On a plain lead, follow suit or play trump. If void in the suit led you may play anything. Reneging lets you save the 5 or J of trump or A♥ when it outranks the trump led. You may discard off suit only if every trump you hold is protected. If J is your only trump, follow a 5 lead. Save J if a lower trump was led and 5 came later."
-          )
-          Text(
-            "The highest trump wins, otherwise the highest card of the suit led wins. The winner leads next."
-          )
+        Section("Compare cards") {
+          Text("The 5 of trump ranks first. The jack of trump ranks second. The ace of hearts always ranks third, even when another suit is trump.")
+          Text("If another suit is trump, its ace ranks fourth. The king and queen come next. The remaining number cards run from 2 to 10 in black suits and from 10 to 2 in red suits. Skip the 5 because it ranks first.")
+          Text("In the other suits, the king beats the queen and the queen beats the jack. In black suits, the ace comes next and the 2 beats the 3. In red suits, the 10 beats the 9. The ace of diamonds ranks last unless diamonds are trump.")
         }
-        Section("Scoring") {
-          Text(
-            "Make the bid and keep all points earned. Miss and lose the amount bid. Defenders score what they take. The bidding side wins on reaching 120 even if another side finishes higher. Otherwise the highest score at or above 120 wins. Tied leaders play on alone until one wins."
-          )
+        Section("Add up your points") {
+          Text("Each trick earns 5 points. The player who plays the strongest trump in the hand earns 5 more. Partners add their points together.")
+          Text("If you bid 20 and earn 25 points, add 25 to your score. If you bid 20 and earn only 15, subtract 20 from your score. Your opponents keep the points they earn.")
+          Text("If the bidder or the bidder’s team reaches 120 points, they win. Otherwise, the highest score of 120 or more wins. If the leaders tie, only they keep playing.")
         }
       } else if game == .bridge {
         Section("Auction") {
