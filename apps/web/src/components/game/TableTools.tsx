@@ -4,6 +4,7 @@ import { useGameStore } from "@card-game/shared-store";
 import { useSocket } from "@/hooks/useSocket";
 import { useSession } from "next-auth/react";
 import { playerApi } from "@/lib/game-session";
+import { RulesModal } from "../RulesModal";
 import { Dialog } from "../Dialog";
 
 export function TableTools({ children }: { children: ReactNode }) {
@@ -136,11 +137,13 @@ export function TableTools({ children }: { children: ReactNode }) {
                     })
                   }
                 >
-                  Ⅱ Pause
+                  Pause
                 </button>
               )}
             </div>
           </footer>
+          {s.gameType === "backgammon" && panel === "Rules" ?
+            <RulesModal gameType="backgammon" open onClose={() => open("")} /> :
           <Dialog open={!!panel} onClose={() => open("")} titleId="tools-title">
             <section className="ca-sheet tools-sheet">
               <header>
@@ -260,7 +263,7 @@ export function TableTools({ children }: { children: ReactNode }) {
                 </>
               )}
             </section>
-          </Dialog>
+          </Dialog>}
         </>
       )}
     </div>

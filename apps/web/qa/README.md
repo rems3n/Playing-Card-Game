@@ -104,6 +104,8 @@ Run `node qa/backgammon.mjs` from apps/web with the local stack running.
 Use `BROWSER=webkit` for WebKit. The default is Chromium. Set `BASE_URL`
 to point at a different test server. Both simulated players use touch.
 The test checks game selection, private invites, rules, chat received
-while closed, nine portrait and landscape sizes, moves, undo and rolling.
+while closed, ten portrait and landscape sizes, tray capacity and fill,
+checker placement, moves, undo and rolling.
 It plays four turns by default. Set `TURNS=200` for a longer run that
-also requests a rematch if the game ends within the turn limit.
+rotates the phone during the first bear-off selection, taps the tray and
+requests a rematch if the game ends within the turn limit.

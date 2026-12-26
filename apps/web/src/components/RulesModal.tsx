@@ -316,7 +316,7 @@ const RULES: Record<string, typeof HEARTS_RULES> = {
         "Enter from the bar before moving anything else. A 1 enters on 24, a 6 on 19. Pass if blocked."
       ]},
       {heading:"Bear off",items:[
-        "Get all your checkers to points 1–6. Select a checker and choose Bear off to remove it with an exact roll, or use a larger die on your farthest checker.",
+        "Get all your checkers to points 1–6. Select a checker, then tap your highlighted tray or Bear off to remove it with an exact roll, or use a larger die on your farthest checker.",
         "A win scores 1. If the opponent has none off, score 2 for a gammon, or 3 for a backgammon if they still have a checker on the bar or in your home. Each game stands alone without a doubling cube."
       ]}
     ]

@@ -154,7 +154,7 @@ export function VideoDock({ media, layout, change }: {
     const shelf = row.current;
     if (!shelf) return;
     const table = shelf.closest(".ca-table, .table-main");
-    const body = table?.querySelector(".ca-body, .felt-table");
+    const body = table?.querySelector(".bg-frame") ?? table?.querySelector(".ca-body, .felt-table");
     const hand = table?.querySelector(".ca-dock, .hand-panel");
     const measure = () => {
       const r = shelf.getBoundingClientRect();
