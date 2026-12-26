@@ -225,7 +225,7 @@ export default function Home() {
               ? "Create a table, then invite friends."
               : mode === "join"
                 ? "Enter the code or paste the link from your host."
-                : mode==="learn" ? (auction ? "Each player plays one card per trick. Win tricks to earn points. The coach will explain each step as you play." : "Play with a coach. Compare moves, ask why and test your strategy."):"Play against the computer at your own pace."}
+                : mode==="learn" ? (auction ? "Learn how to win tricks, bid and choose trump. Try a sample bid, then see what your cards can win." : "Play with a coach. Compare moves, ask why and test your strategy."):"Play against the computer at your own pace."}
           </p>
           {mode !== "join" && (
             <div className="ca-duo">

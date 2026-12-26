@@ -570,6 +570,13 @@ export function answer(v: View, question: string, cards: string[]) {
     );
   }
   if (v.gameType === G.FortyFives) {
+    if (/\b(bid|bids|bidding|auction|pass|passing)\b/i.test(question))
+      return (
+        "A bid is a promise to earn at least that many points if you win the auction. Your partner’s points count if you have one. The highest bidder chooses trump. " +
+        "For 15, win three tricks or two tricks plus the 5-point bonus for the strongest trump played. If you fall short, you lose 15 points. " +
+        "Passing gives up your chance to choose trump, but you still play and earn points." +
+        (v.phase === P.Bidding && v.config.tutorial ? " " + g.tip : "")
+      );
     if (/reneg|hold back|save|follow/i.test(question))
       return g.rules.slice(4, 7).join(" ");
     if (/rank|order|highest|beats|strongest|ace of hearts/i.test(question))

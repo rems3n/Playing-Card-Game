@@ -59,13 +59,37 @@ describe("Auction 45s lessons", () => {
     );
     expect(guideFor(table({ legalBids: [-1] })).tip).toContain("already 30");
     expect(guideFor(table({ myHand: [five, jack, king] })).tip).toMatch(
-      /^Bid 15\. .*3 tricks/,
+      /^Bid 15\. .*5♠ and J♠ win 2 tricks plus the bonus for 15 points/,
     );
     expect(
       guideFor(
         table({ myHand: [five, jack], legalTrumpCalls: Object.values(Suit) }),
       ).tip,
     ).toMatch(/^Choose spades/);
+  });
+  it("explains the lone five, the missing trick and the risk of passing or bidding", () => {
+    const v = table({
+      myHand: [
+        { suit: Suit.Diamonds, rank: 10 },
+        { suit: Suit.Spades, rank: 2 },
+        { suit: Suit.Spades, rank: 4 },
+        { suit: Suit.Spades, rank: 14 },
+        { suit: Suit.Hearts, rank: 5 },
+      ],
+    });
+    v.guide = guideFor(v);
+    expect(v.guide.tip).toMatch(
+      /^Pass\. With hearts as trump, 5♥ wins 5 points plus the 5-point bonus.*one more trick for 15.*no other trumps/,
+    );
+    expect(answer(v, "What is bidding?", [])).toMatch(
+      /promise.*highest bidder chooses trump.*lose 15.*Passing.*still play/,
+    );
+    expect(guideFor({ ...v, legalBids: [20, 25, 30, -1] }).tip).toContain(
+      "2 more tricks for 20",
+    );
+    expect(guideFor({ ...v, legalBids: [30, -1] }).tip).toContain(
+      "all five tricks",
+    );
   });
   it("respects the minimum number of cards to keep", () => {
     const g = guideFor(

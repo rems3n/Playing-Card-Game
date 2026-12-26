@@ -81,26 +81,86 @@ function bidding(v: View) {
   const minimum = Math.min(...legal.filter((n) => n > 0));
   if (!Number.isFinite(minimum))
     return "Pass. The highest bid is already 30, and you cannot bid more.";
-  if (bid === "pass")
-    return (
-      "Pass. Your cards are unlikely to earn the " +
-      minimum +
-      " points you need for the next bid. You can still win tricks."
-    );
   if (!legal.includes(-1))
+    return "Bid 15. Everyone else passed, so the dealer must bid 15. You get to choose trump.";
+
+  const target = bid === "pass" ? minimum : bid;
+  const action = bid === "pass" ? "Pass." : "Bid " + bid + ".";
+  if (target === 30)
+    return "Pass. A bid of 30 requires all five tricks and the trump bonus. One lost trick would cost you 30 points.";
+
+  // Show what the player can already count on before the draw. Only an
+  // unbroken run from the top guarantees tricks, even in a long suit.
+  const held = new Set(v.myHand.map(label));
+  const preferred = fortyFivesTrump({
+    ...v,
+    legalTrumpCalls: Object.values(Suit),
+  });
+  const five = v.myHand.find((c) => c.rank === 5);
+  const suit = bid === "pass" && five ? five.suit : preferred;
+  const order = auctionRanks[suit].trump;
+  const cards = order.filter((c) => held.has(c));
+  const sure = order.findIndex((c) => !held.has(c));
+  if (sure > 0) {
+    const points = (sure + 1) * 5;
+    const need = (target - points) / 5;
+    if (bid === "pass" && cards.length === 1 && need > 0) {
+      return (
+        "Pass. With " +
+        names[suit] +
+        " as trump, " +
+        cards[0] +
+        " wins 5 points plus the 5-point bonus. You need " +
+        (need === 1 ? "one more trick" : need + " more tricks") +
+        " for " +
+        target +
+        ", but you have no other trumps."
+      );
+    }
+    const winners = new Intl.ListFormat("en").format(cards.slice(0, sure));
+    const why =
+      sure === 1
+        ? winners + " wins a trick and the bonus for 10 points."
+        : winners +
+          " win " +
+          sure +
+          " tricks plus the bonus for " +
+          points +
+          " points.";
     return (
-      "Bid " + bid + ". Everyone else passed, so the dealer must take this bid."
+      action +
+      " With " +
+      names[suit] +
+      " as trump, " +
+      why +
+      (need > 0
+        ? " You need " +
+          (need === 1 ? "one more trick" : need + " more tricks") +
+          " for " +
+          target +
+          (bid === "pass"
+            ? ", but " + order[sure] + " can beat your remaining cards."
+            : ".")
+        : " That covers the bid.")
     );
+  }
+  if (!cards.length)
+    return action + " You need " + target + " points to make this bid.";
+  const high = order.indexOf(cards[0]);
+  const risk =
+    high === 1
+      ? "Only " + order[0] + " beats " + cards[0] + "."
+      : high + " trumps beat your best card, " + cards[0] + ".";
   return (
-    "Bid " +
-    bid +
-    ". You can earn " +
-    bid +
-    " points by winning " +
-    bid / 5 +
-    " tricks, or " +
-    (bid / 5 - 1) +
-    " tricks if you also play the strongest trump."
+    action +
+    " With " +
+    names[suit] +
+    " as trump, you have " +
+    cards.length +
+    (cards.length === 1 ? " trump. " : " trumps. ") +
+    (bid === "pass"
+      ? risk + " You need " + target + " points."
+      : "You need " + target / 5 + " tricks without the bonus.")
   );
 }
 
@@ -240,7 +300,7 @@ export function auctionLesson(v: View, g: Guide): string {
         v.contract +
         " points."
       );
-    return "Add 5 points for each trick you won and 5 more if you played the strongest trump.";
+    return "The bidder met the target. Everyone keeps the points they earned, including any points above the bid.";
   }
   if (v.playoffTeams && !v.playoffTeams.includes(v.mySeat % teams))
     return "The leaders tied. Only the tied players continue, so you can watch this hand.";

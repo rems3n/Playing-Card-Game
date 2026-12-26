@@ -5,6 +5,7 @@ import { useSocket } from "@/hooks/useSocket";
 import { useSession } from "next-auth/react";
 import { playerApi } from "@/lib/game-session";
 import { RulesModal } from "../RulesModal";
+import { AuctionLessons, lessonFor } from "./AuctionLessons";
 import { AuctionRanks } from "./AuctionRanks";
 import { Dialog } from "../Dialog";
 
@@ -22,6 +23,14 @@ export function TableTools({ children }: { children: ReactNode }) {
   const [challenge, setChallenge] = useState(false);
   const lesson = !!s?.config.tutorial;
   const auction = s?.gameType === "forty-fives";
+  const topic = s && g ? lessonFor(s) : undefined;
+  const [seen, setSeen] = useState<string[]>([]);
+  const [automatic, setAutomatic] = useState(true);
+  const replay = panel === "Lesson";
+  const teaching =
+    topic &&
+    s?.pausedBy === undefined &&
+    (replay || (!panel && automatic && !seen.includes(topic)));
   const tip = g?.tip ?? "";
   const stop = tip.indexOf(". ") + 1 || tip.length;
   const bar = useRef<HTMLElement>(null);
@@ -83,10 +92,15 @@ export function TableTools({ children }: { children: ReactNode }) {
     if (log.length) end.current?.scrollIntoView({ block: "nearest" });
   }, [log]);
   useEffect(() => {
+    setSeen([]);
+    setAutomatic(true);
     chat([]);
     open("");
     setChallenge(false);
   }, [s?.gameId]);
+  useEffect(() => {
+    if (replay && !topic) open("");
+  }, [topic, replay]);
   const paused = s?.pausedBy !== undefined;
   function ask() {
     if (!s || (!input.trim() && !cards.length)) return;
@@ -183,11 +197,23 @@ export function TableTools({ children }: { children: ReactNode }) {
               )}
             </div>
           </footer>
+          {teaching && topic && (
+            <AuctionLessons
+              key={s.gameId + topic}
+              s={s}
+              topic={topic}
+              replay={replay}
+              close={() => {
+                setSeen((old) => (old.includes(topic) ? old : [...old, topic]));
+                open("");
+              }}
+            />
+          )}
           {s.gameType === "backgammon" && panel === "Rules" ? (
             <RulesModal gameType="backgammon" open onClose={() => open("")} />
           ) : (
             <Dialog
-              open={!!panel}
+              open={!!panel && !replay}
               onClose={() => open("")}
               titleId="tools-title"
             >
@@ -240,8 +266,25 @@ export function TableTools({ children }: { children: ReactNode }) {
                 )}
                 {panel === "Coach" && (
                   <>
+                    {auction && lesson && s.config.targetScore === 120 && (
+                      <>
+                        {topic && (
+                          <button onClick={() => open("Lesson")}>
+                            Review this lesson
+                          </button>
+                        )}
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={automatic}
+                            onChange={(e) => setAutomatic(e.target.checked)}
+                          />
+                          Show new lessons automatically
+                        </label>
+                      </>
+                    )}
                     <div className="coach-note">
-                      <b>{auction ? "What to do now" : "At this table"}</b>
+                      <b>{auction ? "Why this move?" : "At this table"}</b>
                       <p>{g.tip}</p>
                     </div>
                     <details>
