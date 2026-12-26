@@ -128,16 +128,16 @@ struct BidSurface: View {
         TurnedTrump(card: card, width: trumpWidth)
           .padding(.bottom, trumpWidth > 66 ? 8 : 0)
       }
-      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 2), spacing: 4)
+      VStack(spacing: 2)
       {
         ForEach(0..<game.players.count, id: \.self) { offset in
           let i = ((game.dealerSeat ?? -1) + 1 + offset) % game.players.count
           HStack {
-            Text(game.tableName(i)).lineLimit(1)
+            Text(String(offset+1) + " · " + game.tableName(i) + (game.dealerSeat == i ? " · Dealer" : "")).lineLimit(1)
             Spacer(minLength: 2)
             Text(game.isActive(i) ? game.bid(i) : "Out").bold()
           }.font(.subheadline).foregroundStyle(i == game.currentPlayerSeat ? Color.honey : .white)
-            .padding(.horizontal, 10).padding(.vertical, 4).background(
+            .padding(.horizontal, 10).padding(.vertical, 2).background(
               .black.opacity(0.18), in: RoundedRectangle(cornerRadius: 9))
         }
       }
@@ -271,10 +271,9 @@ struct DrawSurface: View {
       }
       Spacer(minLength: 0)
     }.onAppear {
-      let best = game.myHand.filter { game.isTrump($0) || $0.rank == 13 }
+      let best = game.myHand.filter { game.isTrump($0) }
         .sorted { game.drawRank($0) < game.drawRank($1) }
-      let rest = game.myHand.filter { !best.contains($0) }
-      keep = Set((best + rest).prefix(min(5, max(minimum, best.count))))
+      keep = Set(best.prefix(5))
     }
   }
 }
@@ -347,16 +346,16 @@ struct ScoreGrid: View {
     Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 10) {
       GridRow {
         Text("Player").gridColumnAlignment(.leading)
-        if !game.is45 { Text("Bid") }
-        Text("Tricks")
+        if game.gameType == .seven || game.gameType == .spades { Text("Bid") }
+        if game.gameType != .rummy { Text("Tricks") }
         if game.is45 || game.ended { Text(game.is45 ? "Hand" : "Gain") }
         Text("Total")
       }.font(.caption.bold())
       ForEach(game.players) { p in
         GridRow {
           Text(game.tableName(p.id)).frame(maxWidth: .infinity, alignment: .leading)
-          if !game.is45 { Text(game.bid(p.id)) }
-          Text(String(p.tricksWon))
+          if game.gameType == .seven || game.gameType == .spades { Text(game.bid(p.id)) }
+          if game.gameType != .rummy { Text(String(p.tricksWon)) }
           if game.is45 || game.ended {
             Text(game.is45 ? String(game.handPoints(p.id)) : signedGain(p.id))
           }
@@ -367,7 +366,7 @@ struct ScoreGrid: View {
   }
   func signedGain(_ i: Int) -> String {
     let n = game.roundScores[safe: i] ?? 0
-    return n > 0 ? "+\(n)" : "0"
+    return n > 0 ? "+\(n)" : String(n)
   }
 }
 struct ScoreSheet: View {

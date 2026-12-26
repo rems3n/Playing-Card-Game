@@ -29,9 +29,13 @@ final class ModelTests: XCTestCase {
     XCTAssertEqual(Game.auction.seats, Array(2...7))
     XCTAssertEqual(Game.seven.seats.last, 7)
     XCTAssertEqual(Game.auction.goal, 120)
-    XCTAssertEqual(Game.allCases.count, 6)
+    XCTAssertEqual(Game.allCases.count, 7)
     XCTAssertEqual(Game.backgammon.seats, [2])
     XCTAssertEqual(Game.backgammon.goal, 1)
+    XCTAssertEqual(Game.bridge.seats, [4])
+    XCTAssertTrue(Game.bridge.teams)
+    XCTAssertEqual(BridgeState.label(15), "3NT")
+    XCTAssertEqual(BridgeState.label(-2), "Redouble")
     XCTAssertEqual(Card(suit: .hearts, rank: 14).spoken, "Ace of Hearts")
   }
 }

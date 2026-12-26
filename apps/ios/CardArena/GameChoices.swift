@@ -4,12 +4,10 @@ import SwiftUI
 struct GameChoices: View {
   @Binding var selection: Game
   @Environment(\.dynamicTypeSize) private var textSize
-  private let games: [Game] = [.auction, .seven, .backgammon]
-
+  private let games = Game.allCases
   var body: some View {
-    let layout = textSize >= .xxLarge
-      ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
-    layout {
+    let columns = textSize >= .xxLarge ? 2 : 4
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: columns), spacing: 6) {
       ForEach(games) { item in
         let selected = selection == item
         Button {
@@ -17,11 +15,13 @@ struct GameChoices: View {
         } label: {
           VStack(spacing: 5) {
             Image(systemName: item == .backgammon ? "dice.fill" :
-              item == .auction ? "suit.heart.fill" : "suit.spade.fill")
+              item == .auction || item == .hearts ? "suit.heart.fill" :
+              item == .bridge ? "suit.diamond.fill" : item == .rummy ? "rectangle.stack.fill" :
+              item == .seven ? "suit.club.fill" : "suit.spade.fill")
               .font(.body).foregroundStyle(selected ? Color.honey : Color.felt)
             Text(item.name).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.72)
           }
-          .frame(maxWidth: .infinity, minHeight: 60).padding(.horizontal, 2)
+          .frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 2)
           .foregroundStyle(selected ? Color.white : Color.pine)
           .background(selected ? Color.pine : Color.felt.opacity(0.09),
                       in: RoundedRectangle(cornerRadius: 13))

@@ -187,6 +187,7 @@ struct Home: View {
           Text("Host").tag(0)
           Text("Join").tag(1)
           Text("Practice").tag(2)
+          Text("Tutorial").tag(3)
         }.pickerStyle(.segmented)
         if arena.signedIn {
           Label(arena.nickname, systemImage: "person.crop.circle.fill").font(.headline)
@@ -207,8 +208,8 @@ struct Home: View {
               Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
         } else {
           VStack(spacing: 5) {
-            if game == .backgammon {
-              Label(mode == 0 ? "2 players · Invite a friend" : "2 players · You and the computer",
+            if game.seats.count == 1 {
+              Label(game == .backgammon ? (mode == 0 ? "2 players · Invite a friend" : "2 players · You and the computer") : "4 players",
                     systemImage: "person.2.fill")
                 .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             } else {
@@ -227,9 +228,11 @@ struct Home: View {
               Text("Bot level")
               Spacer()
               Picker("Bot level", selection: $level) {
+                if game == .auction { Text("Novice").tag("novice") }
                 Text("Easy").tag("beginner")
                 Text("Medium").tag("intermediate")
                 Text("Expert").tag("expert")
+                if game == .auction { Text("Master").tag("master") }
               }.labelsHidden()
             }.frame(minHeight: 44)
           }.padding(12).background(
@@ -245,6 +248,7 @@ struct Home: View {
             arena.launch(.join(code))
           } else {
             let count = game == .backgammon ? 2 : seats
+            arena.tutorial = mode == 3
             arena.launch(mode == 0 ? .host(game, count, level) : .practice(game, count, level))
           }
         } label: {
@@ -253,7 +257,7 @@ struct Home: View {
           } else {
             Text(
               mode == 0
-                ? "Create private table" : mode == 1 ? "Join and mark me ready" : "Start practice")
+                ? "Create private table" : mode == 1 ? "Join and mark me ready" : mode == 3 ? "Start tutorial" : "Start practice")
           }
         }.buttonStyle(MainAction()).accessibilityIdentifier("start")
         if mode != 1 {
@@ -268,6 +272,7 @@ struct Home: View {
     }.scrollDismissesKeyboard(.immediately)
       .onChange(of: game) { _, value in
         editing = false
+        if value != .auction && ["master","novice"].contains(level) { level = "intermediate" }
         if value != .backgammon && !value.seats.contains(seats) { seats = 4 }
       }
       .onChange(of: arena.openLink, initial: true) { _, active in
@@ -322,12 +327,12 @@ struct WaitingRoom: View {
           let team = i % count
           HStack {
             Text("\(i+1)").font(.subheadline.bold()).frame(width: 28, height: 28).background(
-              room.gameType == .auction && team == (room.mySeat ?? 0) % count ? Color.honey : Color.gray.opacity(0.18),
+              room.gameType.teams && team == (room.mySeat ?? 0) % count ? Color.honey : Color.gray.opacity(0.18),
               in: Circle()
             ).foregroundStyle(Color.pine)
             VStack(alignment: .leading) {
               Text(seat?.displayName ?? "Open seat").font(.headline)
-              if room.gameType == .auction && room.maxPlayers > count {
+              if room.gameType.teams && room.maxPlayers > count {
                 Text("Team " + AuctionTeams.letter(team) + (team == (room.mySeat ?? 0) % count ? " · Your team" : "")).font(.caption)
               } else if room.gameType == .auction && room.maxPlayers % 2 == 1 {
                 Text("Cut-throat · Solo").font(.caption)
@@ -340,7 +345,7 @@ struct WaitingRoom: View {
                   ? "Away" : seat.isHost ? "Host" : seat.ready ? "Ready" : "Waiting"
               ).font(.subheadline)
             }
-            if room.host && room.gameType == .auction {
+            if room.host && room.gameType.teams {
               Button(swap == nil ? "Move" : swap == i ? "Cancel" : "Here") {
                 if let from = swap {
                   if from != i { arena.roomAction("room:swap", ["from": from, "to": i]) }

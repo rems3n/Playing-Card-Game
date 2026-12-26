@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Panel: String, Identifiable {
-  case menu, scores, chat, rules, previous, call
+  case menu, scores, chat, rules, previous, call, ranks, coach
   var id: String { rawValue }
 }
 private func signed(_ n: Int) -> String { n > 0 ? "+\(n)" : String(n) }
@@ -26,15 +26,33 @@ struct GameTable: View {
     GeometryReader { area in
       let landscape = area.size.width >= 640 && area.size.width > area.size.height
       let layout = landscape ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-      layout {
-        surface(sideChat: landscape && chatVisible)
-        if game.is45 && chatVisible {
+      VStack(spacing: 0) {
+        layout {
+          surface(sideChat: landscape && chatVisible)
+            .disabled(game.pausedBy != nil)
+            .overlay {
+              if let seat = game.pausedBy {
+                ZStack {
+                  Color.pine.opacity(0.96)
+                  VStack(spacing: 14) {
+                    Text("Game paused").font(.title.bold())
+                    Text("Paused by " + game.name(seat))
+                    Button("Resume game") { arena.move("game:pause", ["paused": false], lock: false) }
+                      .buttonStyle(MainAction(gold: true)).disabled(!arena.connected)
+                    Button("Back to games") { arena.leave() }
+                  }.foregroundStyle(Color.white).tint(.white).padding(24)
+                }
+              }
+            }
+        if chatVisible {
           Chat(call: call, onClose: { chatVisible = false })
             .foregroundStyle(Color.primary).tint(Color.felt)
             .frame(width: landscape ? min(310, area.size.width * 0.34) : nil,
                    height: landscape ? nil : min(222, max(168, area.size.height * 0.24)))
             .background(Color(uiColor: .systemBackground))
         }
+        }
+        DeskTools(game: game, panel: $sheet)
       }
     }
     .overlay {
@@ -57,7 +75,7 @@ struct GameTable: View {
             ForEach(game.players.filter { !$0.isAI && !$0.isConnected && $0.id != game.mySeat }) {
               p in disconnected(p)
             }
-            if game.gameType != .backgammon { info(wide: wide) }
+            if game.is45 || game.gameType == .seven { info(wide: wide) }
             if game.is45 && !game.roster.isEmpty {
               Text(game.roster).font(.subheadline.bold()).foregroundStyle(Color.honey)
                 .lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("auctionRoster")
@@ -65,6 +83,9 @@ struct GameTable: View {
           }
           if game.ended {
             results
+          } else if [.hearts, .bridge, .spades, .rummy].contains(game.gameType) {
+            VideoFelt(call: call, room: call.room, compact: wide || height < 700,
+                      content: ExtraTable(game: game))
           } else if let board = game.backgammon {
             VideoFelt(call: call, room: call.room, compact: wide || height < 700,
                       content: CheckerTable(game: game, board: board, wide: wide, choice: $checker))
@@ -98,6 +119,8 @@ struct GameTable: View {
     .sheet(item: $sheet) { item in
       Group {
         switch item {
+        case .ranks: StudyScreen(ranks: true)
+        case .coach: StudyScreen(ranks: false)
         case .menu: menu
         case .scores: ScoreSheet(game: game)
         case .rules: Rules(game: game.gameType)
@@ -186,7 +209,7 @@ struct GameTable: View {
           .accessibilityValue(call.active ? "Camera \(call.camera ? "on" : "off"), microphone \(call.microphone ? "on" : "off")" : "Not connected")
       }
       Button {
-        if game.is45 { chatVisible.toggle() } else { sheet = .chat }
+        chatVisible.toggle()
       } label: {
         Image(systemName: "bubble.left.and.bubble.right").frame(width: 44, height: 44).background(
           .white.opacity(0.11), in: Circle()
@@ -312,11 +335,13 @@ struct GameTable: View {
   }
   var resultTitle: String {
     if !game.over { return "Hand \(game.roundNumber+1) complete" }
-    if game.is45, let winner = game.winnerSeat {
+    if game.winnerSeat == -1 { return "Tie game" }
+    if game.gameType.teams, let winner = game.winnerSeat {
       if game.team(winner) == game.myTeam { return game.paired ? "Your team won!" : "You won!" }
       return (game.paired ? "Team " + AuctionTeams.letter(game.team(winner)) : game.name(winner)) + " won"
     }
-    guard let best = game.scores.max(), let i = game.scores.firstIndex(of: best) else {
+    let lowestWins = game.gameType == .hearts || game.gameType == .rummy
+    guard let best = lowestWins ? game.scores.min() : game.scores.max(), let i = game.scores.firstIndex(of: best) else {
       return "Final scores"
     }
     if game.scores.filter({ $0 == best }).count > 1 { return "Tie at \(best) points" }
@@ -358,6 +383,14 @@ struct GameTable: View {
         if let high = game.highTrumpSeat, let card = game.highTrumpCard {
           Text("High trump · " + card.id + " · " + game.name(high) + " +5")
         }
+      } else if let bridge = game.bridge {
+        Text(bridge.contract)
+        if let i = bridge.declarer {
+          Text("Declarer · " + game.name(i) + " · Target " + String(game.contract ?? 0))
+        }
+        ScoreGrid(game: game)
+      } else if game.gameType == .rummy || game.gameType == .hearts {
+        ScoreGrid(game: game)
       } else {
         Text(
           "You bid \(game.bid(game.mySeat)) · Took \(game.players[safe:game.mySeat]?.tricksWon ?? 0)"
@@ -410,7 +443,7 @@ struct GameTable: View {
             }
           }
           Button("How to play") { sheet = .rules }
-          if !game.over && game.gameType != .backgammon { autoDeal }
+          if !game.over && (game.is45 || game.gameType == .seven || game.gameType == .bridge) { autoDeal }
         }
         Section("On this iPhone") {
           Toggle("Larger text", isOn: $large)

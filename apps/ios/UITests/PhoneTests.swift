@@ -240,3 +240,50 @@ final class PhoneTests: XCTestCase {
     }
   }
 }
+
+extension PhoneTests {
+  func testNewGameChoicesAndTutorial() throws {
+    let app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 15))
+    for game in ["Bridge", "Hearts", "Spades", "Rummy"] {
+      XCTAssertTrue(app.buttons[game].firstMatch.isHittable)
+    }
+    app.buttons["Bridge"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Four deals · Duplicate scoring"].waitForExistence(timeout: 5))
+    app.buttons["Tutorial"].firstMatch.tap()
+    XCTAssertEqual(app.buttons["start"].label, "Start tutorial")
+  }
+
+  func testBridgeAuctionAndCoach() throws {
+    let app = XCUIApplication()
+    var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Hands.auction.utf8)) as? [String: Any])
+    state["gameType"] = "bridge"
+    state["config"] = ["tutorial":true, "teamCount":2] as [String:Any]
+    state["phase"] = "bidding"
+    state["currentPlayerSeat"] = 0
+    state["mySeat"] = 0
+    state["controller"] = 0
+    state["dealerSeat"] = 0
+    state["currentTrick"] = [Any]()
+    state["legalMoves"] = [Any]()
+    state["legalBids"] = Array(0...35)
+    state["myHand"] = (2...14).map { ["suit":"D","rank":$0] as [String:Any] }
+    state.removeValue(forKey: "trumpSuit")
+    let bridge: [String:Any] = ["calls":[Any](),"contract":"","vulnerable":[false,false]]
+    let quiz: [String:Any] = ["question":"How many tricks does 3NT require?", "choices":["Nine","Three"],"answer":0,"why":"Add six to the level."]
+    let guide: [String:Any] = ["title":"Bridge","rules":["Dealer starts."],"tip":"Choose a call.","moves":[Any](),"trump":[String](),"ranks":["Ace high"],"quiz":quiz]
+    state["bridge"] = bridge
+    state["guide"] = guide
+    app.launchEnvironment["TEST_HAND"] = String(decoding:try JSONSerialization.data(withJSONObject:state),as:UTF8.self)
+    app.launch()
+    XCTAssertTrue(app.buttons["1NT"].waitForExistence(timeout:15))
+    app.buttons["1NT"].tap()
+    XCTAssertTrue(app.buttons["Confirm 1NT"].isEnabled)
+    app.buttons["Coach"].tap()
+    XCTAssertTrue(app.buttons["Test me"].waitForExistence(timeout:5))
+    app.buttons["Test me"].tap()
+    app.buttons["Nine"].tap()
+    XCTAssertTrue(app.staticTexts["Correct. Add six to the level."].waitForExistence(timeout:5))
+  }
+}

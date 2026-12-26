@@ -27,6 +27,8 @@ struct Account: Codable {
   @Published var nickname: String
   @Published var session: Session?
   @Published var friends = Friends()
+  var tutorial = false
+  @Published var coachLog: [String] = []
   @Published var history: [ResultRow] = []
   @Published var profile: Profile?
   @Published var invitesSent = Set<String>()
@@ -213,6 +215,14 @@ struct Account: Codable {
   }
   @Published var hasMore = false
 
+  func standings(group: String, game: String) async throws -> Club {
+    let player = try await credential()
+    return try await service.api(Club.self, "/api/club?group=" + group + "&game=" + game, token: player.token)
+  }
+  func updateClub(_ body: [String: Any]) async throws {
+    let player = try await credential()
+    _ = try await service.api(Confirmed.self, "/api/club", token: player.token, method: "POST", body: body)
+  }
   func launch(_ action: Launch, invite friend: Contact? = nil) {
     guard !connecting else { return }
     notice = nil
@@ -255,7 +265,7 @@ struct Account: Codable {
       }
     }
     for event in [
-      "game:state", "game:error", "game:over", "lobby:game_created", "room:created", "room:started",
+      "game:answer", "game:state", "game:error", "game:over", "lobby:game_created", "room:created", "room:started",
       "room:update", "room:error", "media:credentials", "media:error", "chat:message",
     ] {
       client.on(event) { [weak self, weak client] data, _ in
@@ -280,9 +290,10 @@ struct Account: Codable {
       sync()
     case .resume(let id): enter(id)
     case .host(let game, let seats, let level), .practice(let game, let seats, let level):
-      let config: [String: Any] = [
+      var config: [String: Any] = [
         "targetScore": game.goal, "maxPlayers": seats, "aiDifficulty": level,
       ]
+      if case .practice = action { config["tutorial"] = tutorial }
       var payload: [String: Any] = ["gameType": game.rawValue, "config": config]
       if case .practice = action {
         payload["fillWithAI"] = true
@@ -355,6 +366,10 @@ struct Account: Codable {
         }
       case "room:started", "lobby:game_created":
         if let id = obj["gameId"] as? String { enter(id) }
+      case "game:answer":
+        if obj["gameId"] as? String == match?.gameId, let answer = obj["answer"] as? String {
+          coachLog.append("Coach · " + answer)
+        }
       case "game:state":
         let value = try decode(Match.self)
         guard destination == .game(value.gameId) else { return }
@@ -364,6 +379,7 @@ struct Account: Codable {
           return
         }
         if !sending || value.actionKey != match?.actionKey { confirmed() }
+        if value.gameId != match?.gameId { coachLog.removeAll() }
         match = value
         saveGame(value.over ? nil : value.gameId)
         if chatLoaded != value.gameId { loadChat(value.gameId) }

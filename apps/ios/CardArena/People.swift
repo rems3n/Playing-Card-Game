@@ -7,11 +7,7 @@ struct TableInvite: View {
     VStack(alignment: .leading) {
       Text(invite.from.displayName + " invited you to " + invite.gameType.name).bold()
       HStack {
-        if [.seven, .auction, .backgammon].contains(invite.gameType) {
-          Button("Join") { arena.launch(.join(invite.roomId)) }.buttonStyle(.borderedProminent)
-        } else if let url = URL(string: Site.web + "/room/" + invite.roomId) {
-          Link("Join in Safari", destination: url)
-        }
+        Button("Join") { arena.launch(.join(invite.roomId)) }.buttonStyle(.borderedProminent)
         Button("Dismiss") { Task { await arena.friendAction("dismiss", body: ["id": invite.id]) } }
           .buttonStyle(.bordered)
       }.controlSize(.large)
@@ -39,6 +35,7 @@ struct FriendsScreen: View {
       } else {
         List {
           ForEach(arena.friends.invites) { TableInvite(invite: $0) }
+          NavigationLink("Groups & leaderboards") { ClubScreen() }
           Section("Add a friend") {
             TextField("Username", text: $name).textInputAutocapitalization(.never)
               .autocorrectionDisabled()
@@ -74,7 +71,7 @@ struct FriendsScreen: View {
               }
             }
           }
-          Section("Start a two-player game") {
+          Section("Invite a friend") {
             GameChoices(selection: $game)
             if arena.friends.friends.isEmpty {
               Text("Accepted friends will appear here.").foregroundStyle(.secondary)
@@ -83,7 +80,7 @@ struct FriendsScreen: View {
               HStack {
                 person(p)
                 Spacer()
-                Button("Invite") { arena.launch(.host(game, 2, "intermediate"), invite: p) }
+                Button("Invite") { arena.launch(.host(game, game.seats.first ?? 4, "intermediate"), invite: p) }
                   .buttonStyle(.borderedProminent).disabled(arena.connecting)
               }.swipeActions { Button("Remove", role: .destructive) { remove = p } }
             }
@@ -148,7 +145,7 @@ struct HistoryScreen: View {
           }
         } label: {
           VStack(alignment: .leading, spacing: 6) {
-            Text(item.gameType.name).font(.headline)
+            Text(item.gameType.name + (item.config?.tutorial == true ? " · Tutorial" : "")).font(.headline)
             Text(item.outcome + " · " + String(item.myScore) + " pts").font(.subheadline)
             if let value = item.completedAt,
               let date = try? Date(value, strategy: .iso8601.time(includingFractionalSeconds: true))
@@ -207,6 +204,14 @@ struct AccountScreen: View {
           await arena.loadProfile()
           name = arena.profile?.displayName ?? arena.nickname
         }
+        Section("Game records") {
+          ForEach(Game.allCases) { game in
+            if let stats = arena.profile?.gameStats?[game.rawValue] {
+              LabeledContent(game.name, value: String(stats.wins) + " wins / " + String(stats.played) + " games")
+            }
+          }
+          NavigationLink("Groups, stats & lessons") { ClubScreen() }
+        }
         Button("Sign out", role: .destructive) { confirm = true }
       } else {
         Section {
@@ -255,11 +260,19 @@ struct AccountScreen: View {
         LabeledContent("App version", value: "\(version) (\(build))")
       }
       Section("How to play") {
-        ForEach([Game.auction, .seven, .backgammon]) { game in NavigationLink(game.name) { RuleBook(game: game) }
+        ForEach(Game.allCases) { game in NavigationLink(game.name) { RuleBook(game: game) }
         }
       }
     }.navigationTitle(arena.signedIn ? "Profile" : "Account")
       .confirmationDialog("Sign out?", isPresented: $confirm, titleVisibility: .visible) {
+        Section("Game records") {
+          ForEach(Game.allCases) { game in
+            if let stats = arena.profile?.gameStats?[game.rawValue] {
+              LabeledContent(game.name, value: String(stats.wins) + " wins / " + String(stats.played) + " games")
+            }
+          }
+          NavigationLink("Groups, stats & lessons") { ClubScreen() }
+        }
         Button("Sign out", role: .destructive) {
           arena.signOut()
           name = ""
@@ -344,6 +357,23 @@ struct RuleBook: View {
             "Make the bid and keep all points earned. Miss and lose the amount bid. Defenders score what they take. The bidding side wins on reaching 120 even if another side finishes higher. Otherwise the highest score at or above 120 wins. Tied leaders play on alone until one wins."
           )
         }
+      } else if game == .bridge {
+        Section("Auction") {
+          Text("Four players in two pairs. The dealer calls first, clockwise. Pass or raise the level or strain (♣ ♦ ♥ ♠ NT). Double an opponent’s bid or redouble your doubled bid. Three passes end the auction after a bid. Four opening passes score zero.")
+        }
+        Section("Play") {
+          Text("The first partner who named the final strain declares. The next opponent clockwise leads. Declarer controls both hands once dummy appears. Follow suit if possible. Highest trump wins, otherwise highest in the suit led. The winner leads next.")
+          Text("Make six tricks plus the level. Duplicate scoring applies on each of four deals. Vulnerability changes each deal. Highest total wins.")
+        }
+      } else if game == .spades {
+        Text("Bid clockwise from the dealer’s left. Partners sit opposite. The first bidder leads. Follow suit if possible. Spades are always trump. Break spades before leading them unless you have only spades.")
+        Text("Make the combined bid for 10 per bid trick and 1 per extra, or lose 10 per bid trick. Nil is worth +100 for no tricks or −100 for any. Race to 500.")
+      } else if game == .hearts {
+        Text("Pass three left, right, across, then keep. Lead the 2♣. Follow suit when possible. Highest card of the led suit wins. Avoid points on the first trick. Break hearts before leading them unless you have only hearts.")
+        Text("Hearts cost one each and Q♠ costs 13. Take all 26 and each opponent gets 26 instead. Lowest total wins when anyone reaches 100.")
+      } else if game == .rummy {
+        Text("Draw from stock or the discard pile. Meld three or more of one rank or a run of consecutive cards of one suit. Add compatible cards to existing melds. Discard to end your turn.")
+        Text("Empty your hand first. Cards left cost their face value, 10 for picture cards and 1 for aces. Lowest total wins when anyone reaches 100.")
       } else {
         Section("13 hands") {
           Text(

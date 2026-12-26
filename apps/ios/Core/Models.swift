@@ -3,7 +3,7 @@ import Foundation
 enum Game: String, CaseIterable, Codable, Identifiable {
   case auction = "forty-fives"
   case seven = "seven-six"
-  case hearts, spades, rummy, backgammon
+  case backgammon, bridge, hearts, spades, rummy
   var id: String { rawValue }
   var name: String {
     switch self {
@@ -25,7 +25,7 @@ enum Game: String, CaseIterable, Codable, Identifiable {
     switch self {
     case .backgammon: return 1
     case .auction: return 120
-    case .seven: return 0
+    case .seven, .bridge: return 0
     case .spades: return 500
     default: return 100
     }
@@ -34,13 +34,14 @@ enum Game: String, CaseIterable, Codable, Identifiable {
     switch self {
     case .auction: return "Kitty & draw · First to 120"
     case .seven: return "7 cards down to 1 and back"
+    case .bridge: return "Four deals · Duplicate scoring"
     case .hearts: return "Avoid hearts and the queen of spades"
     case .spades: return "Partner up · First to 500"
     case .rummy: return "Build sets and runs"
     case .backgammon: return "Race all 15 checkers home"
     }
   }
-  var teams: Bool { self == .auction || self == .spades }
+  var teams: Bool { self == .auction || self == .spades || self == .bridge }
 }
 
 enum Suit: String, Codable, CaseIterable {
@@ -83,7 +84,33 @@ struct Trick: Decodable {
   let cards: [Play], winningSeat: Int, roundNumber: Int, trickNumber: Int, points: Int
 }
 struct LayOff: Decodable { let ownerSeat: Int, meldIndex: Int, card: Card }
+struct TutorialGuide: Decodable {
+  struct Move: Decodable { let label, why: String }
+  struct Quiz: Decodable { let question: String, choices: [String], answer: Int, why: String }
+  let title, tip: String
+  let rules, ranks, trump: [String]
+  let moves: [Move]
+  let quiz: Quiz
+}
+struct BridgeState: Decodable {
+  struct Call: Decodable { let seat, bid: Int, label: String }
+  let calls: [Call], contract: String, vulnerable: [Bool]
+  let declarer, dummy: Int?
+  static func label(_ n: Int) -> String {
+    if n <= 0 { return ["Pass", "Double", "Redouble"][safe: -n] ?? "Pass" }
+    return String((n+4)/5) + ["♣","♦","♥","♠","NT"][(n-1)%5]
+  }
+}
+struct Club: Decodable {
+  struct Circle: Decodable, Identifiable { let id, title: String, code: String? }
+  struct Standing: Decodable, Identifiable {
+    let id, name: String, mine: Bool, played, wins: Int
+  }
+  struct Progress: Decodable { let game: Game, attempts, correct: Int }
+  let groups: [Circle], standings: [Standing], progress: [Progress]
+}
 struct TableConfig: Decodable {
+  let tutorial: Bool?
   let teamCount: Int?
 }
 
@@ -107,6 +134,8 @@ struct CheckerBoard: Decodable {
   let last: String
 }
 struct Match: Decodable {
+  let guide: TutorialGuide?, bridge: BridgeState?, dummyHand: [Card]?
+  let controller, pausedBy: Int?
   let backgammon: CheckerBoard?
   let config: TableConfig?
   let gameId: String, gameType: Game, phase: String, players: [Player], mySeat: Int
@@ -130,7 +159,7 @@ struct Match: Decodable {
   var mine: Bool {
     if phase == "passing" { return passed != true }
     if phase == "drawing" { return isActive(mySeat) && myKeep == nil }
-    return !ended && !review && mySeat == currentPlayerSeat
+    return !ended && !review && mySeat == (controller ?? currentPlayerSeat)
       && ["bidding", "playing"].contains(phase)
   }
   var bidOptions: [Int] { legalBids ?? (gameType == .spades ? Array(0...13) : []) }
@@ -139,7 +168,7 @@ struct Match: Decodable {
     let position = [roundNumber, trickNumber, currentPlayerSeat, currentTrick.count, myHand.count]
       .map(String.init).joined(separator: "/")
     return [
-      gameId, phase, position, rummyPhase ?? "", String(mine), String(voted),
+      gameId, phase, String(pausedBy ?? -1), String(bridge?.calls.count ?? 0), position, rummyPhase ?? "", String(mine), String(voted),
       String(declarerSeat ?? -1), String(backgammon?.revision ?? -1),
     ].joined(separator: ":")
   }
@@ -161,7 +190,7 @@ struct Match: Decodable {
     return AuctionTeams.count(players.count)
   }
   var solo: Bool { is45 && players.count % 2 == 1 }
-  var paired: Bool { is45 && teamCount < players.count }
+  var paired: Bool { gameType.teams && teamCount < players.count }
   func isActive(_ seat: Int) -> Bool { playoffTeams?.contains(team(seat)) ?? true }
   var roster: String {
     if let playoffTeams {
@@ -247,6 +276,7 @@ struct ResultRow: Decodable, Identifiable {
   let id: String, gameType: Game, myScore: Int, mySeat: Int, players: [ResultSeat],
     completedAt: String?, winnerSeat: Int?, finalScores: [Int]
   var outcome: String {
+    if winnerSeat == -1 { return "Tied" }
     if gameType.teams, let winner = winnerSeat, winner >= 0 {
       // Completed games without a format were played with alternating teams.
       let teams = gameType == .auction ? (config?.teamCount ?? 2) : 2
@@ -258,4 +288,8 @@ struct ResultRow: Decodable, Identifiable {
     return finalScores.filter { $0 == myScore }.count > 1 ? "Tied" : "Won"
   }
 }
-struct Profile: Decodable { let username: String?, displayName: String }
+struct Profile: Decodable {
+  struct Record: Decodable { let played, wins: Int }
+  let username: String?, displayName: String
+  let gameStats: [String: Record]?
+}
