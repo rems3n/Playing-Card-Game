@@ -62,9 +62,9 @@ struct GameTable: View {
 
   private func surface(sideChat: Bool) -> some View {
     GeometryReader { box in
-      let wide = sideChat || (box.size.width > box.size.height && box.size.width > 550)
+      let wide = game.gameType == .backgammon ? (box.size.width > box.size.height && box.size.width > 440) : sideChat || (box.size.width > box.size.height && box.size.width > 550)
       let extra = textSize.isAccessibilitySize
-      let height = max(box.size.height, extra ? 825 : wide ? 294 : 510)
+      let height = game.gameType == .backgammon ? box.size.height : max(box.size.height, extra ? 825 : wide ? 294 : 510)
       ScrollView {
         VStack(spacing: 5) {
           bar
@@ -89,7 +89,7 @@ struct GameTable: View {
           } else if let board = game.backgammon {
             VideoFelt(call: call, room: call.room, compact: wide || height < 700,
                       content: CheckerTable(game: game, board: board, wide: wide, choice: $checker))
-              .frame(height: max(wide ? 248 : 410, height - 69))
+              .frame(height: max(wide ? 206 : 406, height - 61))
           } else {
             let layout =
               wide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 5))

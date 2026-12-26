@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class PhoneTests: XCTestCase {
   override func setUp() { continueAfterFailure = false }
@@ -285,5 +286,61 @@ extension PhoneTests {
     app.buttons["Test me"].tap()
     app.buttons["Nine"].tap()
     XCTAssertTrue(app.staticTexts["Correct. Add six to the level."].waitForExistence(timeout:5))
+  }
+}
+
+extension PhoneTests {
+  func testBearOffTraysRotateWithSelection() throws {
+    let app = XCUIApplication()
+    let device = XCUIDevice.shared
+    device.orientation = .portrait
+    defer { device.orientation = .portrait }
+    var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Hands.seven.utf8)) as? [String:Any])
+    let players = try XCTUnwrap(state["players"] as? [[String:Any]])
+    state["players"] = Array(players.prefix(2))
+    state["gameType"] = "backgammon"
+    state["config"] = ["maxPlayers":2,"targetScore":1]
+    state["mySeat"] = 0
+    state["currentPlayerSeat"] = 0
+    state["myHand"] = [Any]()
+    state["legalMoves"] = [Any]()
+    state["currentTrick"] = [Any]()
+    state["scores"] = [0,0]
+    state["roundScores"] = [0,0]
+    var points = Array(repeating:0, count:25)
+    points[1] = 3
+    points[4] = 6
+    points[20] = -5
+    points[23] = -7
+    let board: [String:Any] = [
+      "points":points,"bar":[0,0],"off":[6,3],"roll":[4,1],"remaining":[4,1],
+      "moves":[["from":4,"to":0,"die":4],["from":1,"to":0,"die":1],["from":4,"to":3,"die":1]],
+      "revision":12,"canUndo":false,"last":"Ivory rolled 4 and 1"
+    ]
+    state["backgammon"] = board
+    let quiz: [String:Any] = ["question":"Which point is blocked?","choices":["Two","One"],"answer":0,"why":"A single checker can be hit."]
+    let guide: [String:Any] = ["title":"Backgammon","rules":["Play both dice."],"tip":"Bear off.","moves":[Any](),"trump":[String](),"ranks":[String](),"quiz":quiz]
+    state["guide"] = guide
+    app.launchEnvironment["TEST_HAND"] = String(decoding:try JSONSerialization.data(withJSONObject:state),as:UTF8.self)
+    app.launch()
+    let mine = app.buttons["myOffTray"]
+    let theirs = app.buttons["opponentOffTray"]
+    XCTAssertTrue(mine.waitForExistence(timeout:15))
+    XCTAssertTrue(mine.label.contains("6 of 15"))
+    XCTAssertTrue(theirs.label.contains("3 of 15"))
+    XCTAssertFalse(mine.isEnabled)
+    app.buttons["Point 4, 6 checkers"].tap()
+    XCTAssertTrue(mine.isEnabled)
+    for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+      device.orientation = orientation
+      XCTAssertTrue(mine.isHittable)
+      XCTAssertTrue(theirs.isHittable)
+      XCTAssertTrue(app.buttons["Bear off"].isHittable)
+      XCTAssertTrue(app.buttons["Point 3, 0 checkers"].isEnabled)
+      let image = XCTAttachment(screenshot: app.screenshot())
+      image.lifetime = .keepAlways
+      add(image)
+    }
+    mine.tap()
   }
 }
