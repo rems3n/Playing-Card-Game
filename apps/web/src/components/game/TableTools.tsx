@@ -5,6 +5,7 @@ import { useSocket } from "@/hooks/useSocket";
 import { useSession } from "next-auth/react";
 import { playerApi } from "@/lib/game-session";
 import { RulesModal } from "../RulesModal";
+import { AuctionRanks } from "./AuctionRanks";
 import { Dialog } from "../Dialog";
 
 export function TableTools({ children }: { children: ReactNode }) {
@@ -20,6 +21,31 @@ export function TableTools({ children }: { children: ReactNode }) {
     [sync, setSync] = useState("");
   const [challenge, setChallenge] = useState(false);
   const lesson = !!s?.config.tutorial;
+  const auction = s?.gameType === "forty-fives";
+  const tip = g?.tip ?? "";
+  const stop = tip.indexOf(". ") + 1 || tip.length;
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const footer = bar.current;
+    const desk = footer?.parentElement;
+    if (
+      !footer ||
+      !desk ||
+      !auction ||
+      !lesson ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+    const measure = () =>
+      desk.style.setProperty("--bar", footer.offsetHeight + "px");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(footer, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      desk.style.removeProperty("--bar");
+    };
+  }, [auction, lesson, !!g]);
   const end = useRef<HTMLDivElement>(null);
   const key = [
     s?.gameId,
@@ -77,7 +103,12 @@ export function TableTools({ children }: { children: ReactNode }) {
     if (!s || !g || feedback) return;
     const correct = i === g.quiz.answer;
     mark(
-      (correct ? "Correct. " : "Try " + g.quiz.choices[g.quiz.answer] + ". ") +
+      (correct
+        ? "Correct. "
+        : "The correct answer is “" +
+          g.quiz.choices[g.quiz.answer] +
+          "”" +
+          (/[.!?]$/.test(g.quiz.choices[g.quiz.answer]) ? " " : ". ")) +
         g.quiz.why,
     );
     if (data?.user)
@@ -114,12 +145,22 @@ export function TableTools({ children }: { children: ReactNode }) {
               </div>
             </div>
           )}
-          <footer className="desk-bar">
-            {lesson && (
-              <button className="coach-preview" onClick={() => open("Coach")}>
-                {g.tip}
-              </button>
-            )}
+          <footer
+            ref={bar}
+            className="desk-bar"
+            data-auction-lesson={auction && lesson}
+          >
+            {lesson &&
+              (auction ? (
+                <p className="auction-tip" role="status">
+                  <strong>{tip.slice(0, stop)}</strong>
+                  {tip.slice(stop)}
+                </p>
+              ) : (
+                <button className="coach-preview" onClick={() => open("Coach")}>
+                  {g.tip}
+                </button>
+              ))}
             <div>
               <button onClick={() => open("Rules")}>Rules</button>
               {!!g.ranks.length && (
@@ -142,128 +183,143 @@ export function TableTools({ children }: { children: ReactNode }) {
               )}
             </div>
           </footer>
-          {s.gameType === "backgammon" && panel === "Rules" ?
-            <RulesModal gameType="backgammon" open onClose={() => open("")} /> :
-          <Dialog open={!!panel} onClose={() => open("")} titleId="tools-title">
-            <section className="ca-sheet tools-sheet">
-              <header>
-                <h2 id="tools-title">
-                  {g.title} · {panel}
-                </h2>
-                <button onClick={() => open("")}>Close</button>
-              </header>
-              {panel === "Rules" && g.rules.map((r) => <p key={r}>{r}</p>)}
-              {panel === "Rankings" && (
-                <>
-                  <strong>
-                    {g.trump.length
-                      ? "Trump · strongest first"
-                      : s.gameType === "rummy"
-                        ? "Melds and values"
-                        : "No active trump"}
-                  </strong>
-                  <ol className="rank-strip">
-                    {g.trump.map((v, i) => (
-                      <li key={v}>
-                        <small>{i + 1}</small>
-                        {v}
-                      </li>
-                    ))}
-                  </ol>
-                  <strong>
-                    {s.gameType === "rummy"
-                      ? "Card values"
-                      : "Plain suits · strongest first"}
-                  </strong>
-                  {g.ranks.map((r) => (
-                    <p key={r} className="rank-row">
-                      {r}
-                    </p>
-                  ))}
-                  {s.gameType === "forty-fives" && <p>{g.rules[2]}</p>}
-                </>
-              )}
-              {panel === "Coach" && (
-                <>
-                  <div className="coach-note">
-                    <b>At this table</b>
-                    <p>{g.tip}</p>
-                  </div>
-                  <details>
-                    <summary>Strategy and rules</summary>
-                    {g.rules.map((t) => (
-                      <p key={t}>{t}</p>
-                    ))}
-                  </details>
-                  <button onClick={() => setChallenge(!challenge)}>
-                    {challenge ? "Hide quiz" : "Test me"}
-                  </button>
-                  {challenge && (
-                    <div className="coach-note">
-                      <p>{g.quiz.question}</p>
-                      {g.quiz.choices.map((c, i) => (
-                        <button
-                          key={c}
-                          disabled={!!feedback}
-                          onClick={() => quiz(i)}
-                        >
-                          {c}
-                        </button>
+          {s.gameType === "backgammon" && panel === "Rules" ? (
+            <RulesModal gameType="backgammon" open onClose={() => open("")} />
+          ) : (
+            <Dialog
+              open={!!panel}
+              onClose={() => open("")}
+              titleId="tools-title"
+            >
+              <section className="ca-sheet tools-sheet">
+                <header>
+                  <h2 id="tools-title">
+                    {auction && panel === "Rankings"
+                      ? "Card rankings"
+                      : g.title + " · " + panel}
+                  </h2>
+                  <button onClick={() => open("")}>Close</button>
+                </header>
+                {panel === "Rules" && g.rules.map((r) => <p key={r}>{r}</p>)}
+                {panel === "Rankings" && auction && g.auctionRanks && (
+                  <AuctionRanks ranks={g.auctionRanks} trump={s.trumpSuit} />
+                )}
+                {panel === "Rankings" && !(auction && g.auctionRanks) && (
+                  <>
+                    <strong>
+                      {g.trump.length
+                        ? "Trump · strongest first"
+                        : s.gameType === "rummy"
+                          ? "Melds and values"
+                          : "No active trump"}
+                    </strong>
+                    <ol className="rank-strip">
+                      {g.trump.map((v, i) => (
+                        <li key={v}>
+                          <small>{i + 1}</small>
+                          {v}
+                        </li>
                       ))}
-                      <p role="status">{feedback}</p>
-                      <small>{sync}</small>
+                    </ol>
+                    <strong>
+                      {s.gameType === "rummy"
+                        ? "Card values"
+                        : "Plain suits · strongest first"}
+                    </strong>
+                    {g.ranks.map((r) => (
+                      <p key={r} className="rank-row">
+                        {r}
+                      </p>
+                    ))}
+                    {auction && (
+                      <p>
+                        The ace of hearts is always the third strongest trump.
+                      </p>
+                    )}
+                  </>
+                )}
+                {panel === "Coach" && (
+                  <>
+                    <div className="coach-note">
+                      <b>{auction ? "What to do now" : "At this table"}</b>
+                      <p>{g.tip}</p>
                     </div>
-                  )}
-                  <strong>Ask the coach</strong>
-                  {!!g.moves.length && (
-                    <>
-                      <p>Pick up to two choices to compare.</p>
-                      <div className="pick-compare">
-                        {g.moves.map((m) => (
+                    <details>
+                      <summary>Strategy and rules</summary>
+                      {g.rules.map((t) => (
+                        <p key={t}>{t}</p>
+                      ))}
+                    </details>
+                    <button onClick={() => setChallenge(!challenge)}>
+                      {challenge ? "Hide quiz" : "Test me"}
+                    </button>
+                    {challenge && (
+                      <div className="coach-note">
+                        <p>{g.quiz.question}</p>
+                        {g.quiz.choices.map((c, i) => (
                           <button
-                            key={m.label}
-                            aria-pressed={cards.includes(m.label)}
-                            onClick={() =>
-                              compare((old) =>
-                                old.includes(m.label)
-                                  ? old.filter((x) => x !== m.label)
-                                  : [...old.slice(-1), m.label],
-                              )
-                            }
+                            key={c}
+                            disabled={!!feedback}
+                            onClick={() => quiz(i)}
                           >
-                            {m.label}
+                            {c}
                           </button>
                         ))}
+                        <p role="status">{feedback}</p>
+                        <small>{sync}</small>
                       </div>
-                    </>
-                  )}
-                  {log.map((m, i) => (
-                    <p className="answer-row" data-you={m.you} key={i}>
-                      <b>{m.you ? "You" : "Coach"}</b>
-                      <br />
-                      {m.text}
-                    </p>
-                  ))}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      ask();
-                    }}
-                  >
-                    <input
-                      maxLength={450}
-                      value={input}
-                      onChange={(e) => write(e.target.value)}
-                      placeholder="Why make this move?"
-                      aria-label="Ask the coach"
-                    />
-                    <button>Ask</button>
-                  </form>
-                  <div ref={end} />
-                </>
-              )}
-            </section>
-          </Dialog>}
+                    )}
+                    <strong>Ask the coach</strong>
+                    {!!g.moves.length && (
+                      <>
+                        <p>Pick up to two choices to compare.</p>
+                        <div className="pick-compare">
+                          {g.moves.map((m) => (
+                            <button
+                              key={m.label}
+                              aria-pressed={cards.includes(m.label)}
+                              onClick={() =>
+                                compare((old) =>
+                                  old.includes(m.label)
+                                    ? old.filter((x) => x !== m.label)
+                                    : [...old.slice(-1), m.label],
+                                )
+                              }
+                            >
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    {log.map((m, i) => (
+                      <p className="answer-row" data-you={m.you} key={i}>
+                        <b>{m.you ? "You" : "Coach"}</b>
+                        <br />
+                        {m.text}
+                      </p>
+                    ))}
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        ask();
+                      }}
+                    >
+                      <input
+                        maxLength={450}
+                        value={input}
+                        onChange={(e) => write(e.target.value)}
+                        placeholder="Why make this move?"
+                        aria-label="Ask the coach"
+                      />
+                      <button>Ask</button>
+                    </form>
+                    <div ref={end} />
+                  </>
+                )}
+              </section>
+            </Dialog>
+          )}
         </>
       )}
     </div>

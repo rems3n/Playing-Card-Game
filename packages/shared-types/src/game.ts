@@ -138,6 +138,7 @@ export interface BridgeState {
   dummy?: number;
 }
 export interface Guide {
+  auctionRanks?: Record<Suit, { trump: string[]; plain: string[] }>;
   title:string; rules:string[]; ranks:string[]; trump:string[];
   tip:string; moves:{label:string;why:string}[];
   quiz:{question:string;choices:string[];answer:number;why:string};

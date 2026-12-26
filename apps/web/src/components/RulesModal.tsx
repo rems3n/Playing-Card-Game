@@ -160,46 +160,47 @@ const FORTY_FIVES_RULES = {
   title: "Auction 45s",
   overview:
     "A trick is one card from each player. A hand lasts five tricks. Your bid is how many points you think your side can win in that hand.",
-  players: "Two play head-to-head. Three, five or seven play cut-throat and score individually. Four or six play in pairs. With six players, partners sit in seats 1 and 4, 2 and 5, and 3 and 6.",
+  players: "With four or six players, you play in pairs. With two, three, five or seven players, you keep your own score.",
   deck: "52 cards",
-  goal: "First side to 120 points",
+  goal: "Reach 120 points.",
   sections: [
     {
-      heading: "Auction & kitty",
+      heading: "Bid for the hand",
       items: [
-        "Each player gets five cards. Starting left of the dealer, bid once or pass. Raise to 15, 20, 25 or 30. If everyone passes to the dealer, the dealer takes 15.",
-        "The highest bidder picks trump, the suit that beats the others. They then take the kitty, three extra cards only they can see.",
+        "Each player gets five cards. The player to the dealer’s left bids first. Each player has one turn to pass or bid more than the last player. You can bid 15, 20, 25 or 30 points. If everyone else passes, the dealer must bid 15.",
+        "The highest bidder chooses the trump suit. Any trump beats any non-trump card. The bidder then takes three extra cards called the kitty.",
       ],
     },
     {
-      heading: "Discard & draw",
+      heading: "Choose which cards to keep",
       items: [
-        "Checked cards stay in your hand. Tap a card to change it. Keep one to five cards, or at least two with six players and three with seven. The rest are discarded.",
-        "Once everyone confirms, you draw back to five cards. The bidder plays first.",
+        "Tap a card to add or remove a check mark. You keep the checked cards. Keep at least one and at most five. With six players, keep at least two. With seven players, keep at least three.",
+        "When everyone confirms, each player draws enough cards to have five. The bidder plays first.",
       ],
     },
     {
       heading: "Play a trick",
       items: [
-        "The ace of hearts always counts as trump. If someone leads a different suit, match that suit or play trump. If you have none of the suit led, play any card.",
-        "Reneging lets you save the 5 of trump, J of trump or A♥ when it outranks the trump led. You may discard off suit only if every trump you hold is protected. With just J as trump, follow a 5 lead. If a lower trump was led and the 5 came later, you may save J.",
-        "The highest trump wins. If no one plays trump, the highest card of the first suit wins. The winner starts the next trick.",
+        "If the first player plays a non-trump card, play the same suit or a trump. If you have no cards in the first suit, you can play any card.",
+        "If the first player plays a trump, play a trump if you have one. You can play a different suit only if every trump you have is one of the top three and beats the first card.",
+        "Suppose spades are trump and J♠ is your only trump. If the first card is K♠, you can save J♠ even if someone plays 5♠ later. If the first card is 5♠, you must play J♠.",
+        "The strongest trump wins. If no one plays a trump, the strongest card in the first suit wins. The winner starts the next trick.",
       ],
     },
     {
-      heading: "High to low",
+      heading: "Compare cards",
       items: [
-        "Top trumps are 5, J, A♥, ace of trump (if different), K, Q. Red numbers descend from 10 to 2, skipping 5.",
-        "In clubs and spades, 2 beats 3 even in trump. Black trump numbers after Q go 2, 3, 4, 6, 7, 8, 9, 10.",
-        "Plain suits start K, Q, J. Black numbers run 2 up to 10, red numbers 10 down to 2. A plain black ace sits below J. A plain A♦ ranks last.",
+        "The 5 of trump ranks first. The jack of trump ranks second. The ace of hearts always ranks third, even when another suit is trump.",
+        "If another suit is trump, its ace ranks fourth. The king and queen come next. The remaining number cards run from 2 to 10 in black suits and from 10 to 2 in red suits. Skip the 5 because it ranks first.",
+        "In the other suits, the king beats the queen and the queen beats the jack. In black suits, the ace comes next and the 2 beats the 3. In red suits, the 10 beats the 9. The ace of diamonds ranks last unless diamonds are trump.",
       ],
     },
     {
-      heading: "Scoring",
+      heading: "Add up your points",
       items: [
-        "Each trick earns 5 points. Playing the highest trump of the hand earns 5 more.",
-        "If you bid 20 and win 25, add 25 to your score. If you bid 20 and win only 15, subtract 20 from your score.",
-        "Reach 120 to win. If the bidder’s side reaches 120 it wins even if another side finishes higher. Otherwise the highest score wins. Tied leaders at 120 or more keep playing with just those sides until one wins.",
+        "Each trick earns 5 points. The player who plays the strongest trump in the hand earns 5 more. Partners add their points together.",
+        "If you bid 20 and earn 25 points, add 25 to your score. If you bid 20 and earn only 15, subtract 20 from your score. Your opponents keep the points they earn.",
+        "If the bidder or the bidder’s team reaches 120 points, they win. Otherwise, the highest score of 120 or more wins. If the leaders tie, only they keep playing.",
       ],
     },
   ],

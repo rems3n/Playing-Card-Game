@@ -15,13 +15,13 @@ const GAMES = [
   {
     type: "forty-fives" as const,
     title: "Auction 45s",
-    tagline: "Bid for trump, then take the tricks",
+    tagline: "Win tricks to reach 120 points",
     players: "2–7 players · Cut-throat with 3, 5 or 7",
     difficulty: "Bidding and partnerships",
     color: "var(--accent-green)",
     icon: "45",
     summary:
-      "Bid 15, 20, 25 or 30 for the right to name trump. Each trick is worth 5 and the highest trump another 5. The 5 of trump is the highest card, then the jack, then the ace of hearts. The bidder takes the kitty after naming trump. Everyone can discard and draw back to five. First to 120 wins.",
+      "Bid the number of points you expect to earn in five tricks. Each trick earns 5 points. The strongest trump earns 5 more. If you miss your bid, you lose the number of points you bid.",
   },
   {
     type: "seven-six" as const,

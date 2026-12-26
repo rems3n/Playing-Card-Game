@@ -441,3 +441,115 @@
 .tools-sheet .answer-row {
   white-space: pre-line;
 }
+
+/* Keep the desktop form order while putting game selection first on phones. */
+@media (min-width: 901px) {
+  .start-game:has(.ca-duo) > .player-name { grid-row: 2; }
+}
+.ca-form .mode-switch { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.desk-bar[data-auction-lesson="true"] {
+  height: auto;
+  padding: 0 6px calc(5px + env(safe-area-inset-bottom));
+}
+.auction-tip {
+  margin: 0 auto;
+  max-width: 74ch;
+  padding: 9px 8px;
+  font-size: clamp(15px, 3.9vw, 17px);
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: pretty;
+}
+.auction-tip strong { color: #ffe297; }
+@media (max-height: 500px) and (min-width: 650px) {
+  .desk-bar[data-auction-lesson="true"] {
+    display: flex;
+    align-items: center;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    padding-top: 4px;
+  }
+  .auction-tip { text-align: left; font-size: 14px; padding: 4px 8px; }
+  .desk-bar[data-auction-lesson="true"] > div { flex: none; gap: 4px; }
+  .desk-bar[data-auction-lesson="true"] button { font-size: 14px; padding: 0 6px; }
+}
+.ca-sheet.tools-sheet:has(.auction-ranks) {
+  max-height: 94dvh;
+  padding: 12px clamp(10px, 3vw, 18px) 16px;
+  gap: 8px;
+}
+.tools-sheet:has(.auction-ranks) header { top: -12px; padding: 4px 0; }
+.auction-ranks { font-size: 15px; line-height: 1.35; }
+.auction-ranks label { justify-content: space-between; font-weight: 650; }
+.auction-ranks select {
+  background: #e1eee7; border: 1px solid #b2cbbd; border-radius: 9px;
+  font-size: 16px; padding: 7px; min-height: 42px;
+}
+.auction-ranks p { margin-top: 7px; }
+.auction-ranks b, .rank-scale [data-red="true"] { color: #ad1c36; }
+.rank-scale {
+  position: relative;
+  margin-top: 10px;
+  color: #153c34;
+  font-variant-numeric: tabular-nums;
+}
+.rank-scale::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 23px; bottom: 24px;
+  width: 6px; border-radius: 4px;
+  background: linear-gradient(#075542, #6baa89 54%, #d3e4d7);
+}
+.rank-scale > span { display: block; font-weight: 700; font-size: 13px; }
+.rank-scale table {
+  width: calc(100% - 15px); margin: 4px 0 4px 15px;
+  border-collapse: collapse; text-align: center; table-layout: fixed;
+  font-size: clamp(16px, 4.4vw, 19px); font-weight: 600;
+}
+.rank-scale th { font-size: clamp(11px, 3.1vw, 14px); padding-block: 4px; }
+.rank-scale thead th:first-child { width: 11%; }
+.rank-scale thead th[data-suit="D"] { width: 26%; }
+.rank-scale thead th:nth-child(2) { background: #115345; color: white; border-radius: 7px 7px 0 0; }
+.rank-scale tbody tr { border-bottom: 1px solid #dfdfd5; height: clamp(24px, 3.3dvh, 34px); }
+.rank-scale tbody th { color: #566d63; font-weight: 500; }
+.rank-scale td:nth-child(2) { background: #e2efe6; font-weight: 750; }
+.rank-scale td[data-ace="true"] { background: #ffe399; }
+
+/* Size the draw against the space left after the lesson wraps. */
+.play-desk[data-lesson=true] .auction .ca-hand.ca-eight {
+  grid-template-columns: repeat(4, minmax(0, clamp(44px, calc((var(--available) - 434px) / 2.85), 90px)));
+}
+.play-desk[data-lesson=true] .auction[data-phase=drawing] .ca-prompt {
+  gap: 5px;
+  padding: 0;
+}
+.play-desk[data-lesson=true] .auction[data-phase=drawing] .ca-prompt .ca-called { --width: 36px; }
+@media (max-height: 680px) {
+  .play-desk[data-lesson=true] .auction .ca-center:has(.ca-trick) { min-height: 176px; }
+  .play-desk[data-lesson=true] .auction .ca-bidders { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
+  .play-desk[data-lesson=true] .auction .ca-prompt { padding: 0; }
+  .play-desk[data-lesson=true] .auction .ca-dock { padding-top: 8px; }
+  .play-desk[data-lesson=true] .auction .ca-hand { margin-bottom: 6px; }
+  .play-desk[data-lesson=true] .auction .ca-submit { min-height: 44px; padding: 6px; }
+  .play-desk[data-lesson=true] .auction .ca-options button { min-height: 44px; }
+  .auction-tip { padding-block: 5px; line-height: 1.25; }
+}
+@media (max-height: 640px) and (max-width: 559px) {
+  .play-desk[data-lesson=true] .auction[data-phase=drawing] .ca-prompt {
+    grid-template-columns: auto 1fr;
+    gap: 3px 10px;
+  }
+  .play-desk[data-lesson=true] .auction[data-phase=drawing] .ca-called { grid-row: span 2; font-size: 15px; }
+  .play-desk[data-lesson=true] .auction[data-phase=drawing] .ca-prompt h1 { font-size: 18px; }
+}
+@media (max-height: 510px) and (min-width: 560px) {
+  .play-desk[data-lesson=true] .auction .ca-hand.ca-eight {
+    grid-template-columns: repeat(4, minmax(0, clamp(38px, calc((var(--available) - 230px) / 2.85), 62px)));
+    row-gap: 10px;
+  }
+  .play-desk[data-lesson=true] .auction[data-phase=drawing] .ca-hand .keep-label { margin-top: 2px; }
+  .play-desk[data-lesson=true] .auction .ca-table { padding-bottom: 4px; }
+  .play-desk[data-lesson=true] .auction .ca-hand em { font-size: 14px; width: 17px; line-height: 16px; }
+}
+.play-desk[data-lesson=true] .auction .ca-roster { flex-shrink: 0; }
+.play-desk[data-lesson=true] .auction .ca-hand.ca-eight .keep-label { font-size: clamp(12px, 2dvh, 15px); white-space: nowrap; }

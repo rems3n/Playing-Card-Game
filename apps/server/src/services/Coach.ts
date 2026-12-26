@@ -1,3 +1,4 @@
+import { auctionRanks, auctionRules, auctionLesson } from "./AuctionLesson.js";
 import {
   GameType as G,
   GamePhase as P,
@@ -6,13 +7,6 @@ import {
   type Guide,
   type VisibleGameState as View,
 } from "@card-game/shared-types";
-import {
-  effectiveSuit,
-  isTrump,
-  strength,
-  trumpOrder,
-  plainOrder,
-} from "@card-game/game-engine";
 import {
   HeuristicStrategy,
   chooseDrawSource,
@@ -42,13 +36,7 @@ const rules: Record<G, string[]> = {
     "Duplicate scoring. Clubs and diamonds pay 20 per contracted trick, hearts and spades 30, NT 40 then 30. A game needs 100 contract points before overtricks. Vulnerability increases bonuses and penalties. Highest total after four boards wins.",
     "Count A=4, K=3, Q=2, J=1. With a balanced 15–17 points consider 1NT. Look for eight trumps between you and partner. Count sure tricks before touching dummy.",
   ],
-  "forty-fives": [
-    "The player left of the dealer bids first, clockwise, once each. Pass or raise to 15, 20, 25 or 30. After all passes the dealer takes 15. The bidder calls trump, picks up the three-card kitty and leads after the draw.",
-    "Keep up to five. Only trumps are preselected. Keep at least one card, two with six players or three with seven. On a plain lead follow suit or trump. When void you can play anything.",
-    "Reneging protects the trump 5, trump J and A♥ above the original trump lead. You can discard off suit only if all trumps you hold are protected. A later 5 does not force your J. A led 5 does if J is your only trump.",
-    "Five per trick plus five for the highest trump. Miss the bid and lose its value. At 120 the bidding side wins even if another side scores more. Otherwise highest wins and tied leaders play on alone. Three, five and seven play individually.",
-    "If a partner already leads, keep your winners. If beaten, throw the least useful legal card. In black suits 2 beats 3 even in trump.",
-  ],
+  "forty-fives": auctionRules,
   "seven-six": [
     "Bid clockwise from the dealer’s left. The dealer cannot make the total equal the number of tricks. The exposed trump card stays outside all hands. Play 7 down to 1 and back to 7.",
     "The player on the dealer’s left leads. Follow suit if possible. Trump can lead on the first trick. Later, break trump before leading it unless you hold only trump.",
@@ -76,10 +64,9 @@ const rules: Record<G, string[]> = {
 };
 function trick(v: View) {
   const t = v.gameType === G.Spades ? Suit.Spades : v.trumpSuit;
-  const auction = v.gameType === G.FortyFives && t;
-  const suit = (c: Card) => (auction ? effectiveSuit(c, auction) : c.suit);
+  const suit = (c: Card) => c.suit;
   const lead = v.currentTrick[0]?.card;
-  const rank = (c: Card) => (auction ? strength(c, auction, true) : c.rank);
+  const rank = (c: Card) => c.rank;
   const value = (c: Card) =>
     rank(c) +
     (suit(c) === t ? 2000 : lead && suit(c) !== suit(lead) ? -2000 : 0);
@@ -88,7 +75,7 @@ function trick(v: View) {
     .sort((a, b) => value(b.card) - value(a.card))[0];
   const partner =
     best &&
-    (v.gameType === G.Bridge || v.gameType === G.Spades || auction) &&
+    (v.gameType === G.Bridge || v.gameType === G.Spades) &&
     best.seatIndex % (v.config.teamCount ?? 2) ===
       v.currentPlayerSeat % (v.config.teamCount ?? 2);
   return { lead, best, partner, value, suit, rank, t };
@@ -102,22 +89,34 @@ export function bridgePlay(v: View) {
 const quizzes: Record<G, string[][]> = {
   "forty-fives": [
     [
-      "A low trump leads, then the 5 appears. Your only trump is J. Can you save it?",
-      "Yes",
-      "No",
-      "Only the lead sets protection.",
+      "You win two tricks and play the strongest trump of the hand. How many points do you earn?",
+      "15",
+      "10",
+      "Two tricks earn 10 points. The strongest trump earns 5 more.",
     ],
     [
-      "Which black trump wins?",
+      "Spades are trump. Which card is stronger?",
       "2♠",
       "3♠",
-      "Low black numbers beat higher numbers.",
+      "In spades and clubs, the 2 beats the 3.",
     ],
     [
-      "You make a bid to reach 120. Opponents reach 125. Who wins?",
-      "Your side",
-      "Opponents",
-      "A successful bidder has priority at the target.",
+      "Clubs are trump. Which card beats the ace of hearts?",
+      "J♣",
+      "A♣",
+      "Only the 5 and jack of trump beat the ace of hearts.",
+    ],
+    [
+      "Spades are trump. You have only one trump, J♠. Can you save it if the first card is 5♠?",
+      "No",
+      "Yes",
+      "The 5 beats the jack. You must play J♠ because you have no other trump.",
+    ],
+    [
+      "You bid 20 and earn only 15 points. What happens to your score?",
+      "You lose 20 points.",
+      "You gain 15 points.",
+      "If you miss your bid, you lose the amount you bid.",
     ],
   ],
   "seven-six": [
@@ -256,13 +255,9 @@ function inPlay(v: View, g: Guide) {
     if (!legal)
       why = lead
         ? "Illegal here. " +
-          (s === G.FortyFives
-            ? "Follow the original lead " +
-              label(lead) +
-              " or use a permitted trump. Reneging depends on that lead."
-            : "Follow " +
-              icons[suit(lead)] +
-              " if you can. Check first-trick restrictions.")
+          "Follow " +
+          icons[suit(lead)] +
+          " if you can. Check first-trick restrictions."
         : "This lead is restricted. " + g.rules[0];
     else if (best) {
       const taking = wins(c);
@@ -301,12 +296,7 @@ function inPlay(v: View, g: Guide) {
       const order =
         t && suit(c) === t
           ? g.trump
-          : s === G.FortyFives
-            ? plainOrder(c.suit)
-                .filter((k) => strength(k, t!, true) > strength(c, t!, true))
-                .map(label)
-                .concat(label(c))
-            : high.split(" ").map((r) => r + icons[c.suit]);
+          : high.split(" ").map((r) => r + icons[c.suit]);
       const higher = order.slice(0, Math.max(0, order.indexOf(label(c))));
       const seen = new Set(
         [
@@ -380,7 +370,7 @@ export function guideFor(v: View): Guide {
     is45 = s === G.FortyFives;
   const trump = t
     ? is45
-      ? trumpOrder(t).map(label)
+      ? auctionRanks[t].trump
       : high.split(" ").map((r) => r + icons[t])
     : [];
   const ranks = is45
@@ -390,14 +380,7 @@ export function guideFor(v: View): Guide {
           (k) =>
             icons[k] +
             "  " +
-            plainOrder(k)
-              .sort(
-                (a, b) =>
-                  strength(b, t ?? Suit.Hearts, true) -
-                  strength(a, t ?? Suit.Hearts, true),
-              )
-              .map((c) => face(c.rank))
-              .join(" "),
+            auctionRanks[k].plain.map((c) => c.slice(0, -1)).join(" "),
         )
     : s === G.Rummy
       ? [
@@ -424,6 +407,11 @@ export function guideFor(v: View): Guide {
       why,
     },
   };
+  if (is45) {
+    g.auctionRanks = auctionRanks;
+    if (v.config.tutorial) g.tip = auctionLesson(v, g);
+    return g;
+  }
   if (!v.config.tutorial) return g;
   if (s === G.Backgammon && v.backgammon && v.phase === P.Playing) {
     const board = v.backgammon;
@@ -484,39 +472,7 @@ export function guideFor(v: View): Guide {
         callName(bridgeBid(v)) +
         ". " +
         rules[s][3];
-    } else if (is45 && v.legalTrumpCalls?.length)
-      g.tip =
-        "Call " +
-        icons[ai.chooseTrump(v)] +
-        ". Favor length and the protected top trumps before you see the kitty.";
-    else
-      g.tip =
-        "Try " +
-        ai.chooseBid(v) +
-        ". " +
-        (is45
-          ? "Estimate five per winning trick plus five for the highest trump. A missed bid costs its full value."
-          : rules[s].at(-1));
-  } else if (v.phase === P.Drawing && t) {
-    const kept = hand
-      .filter((c) => isTrump(c, t))
-      .sort((a, b) => strength(b, t, true) - strength(a, t, true))
-      .slice(0, 5);
-    g.tip =
-      (kept.length
-        ? "Keep " + kept.map(label).join(", ") + ". "
-        : "No trump to recommend. ") +
-      "Trump can beat any plain suit. You choose any extras needed to reach " +
-      v.minKeep +
-      ".";
-    g.moves = hand.map((c) => ({
-      label: label(c),
-      why: kept.includes(c)
-        ? "Keep this trump. It can win outside its suit."
-        : isTrump(c, t)
-          ? "Five stronger trumps already fill the hand."
-          : "A plain card only wins in its own suit.",
-    }));
+    } else g.tip = "Try " + ai.chooseBid(v) + ". " + rules[s].at(-1);
   } else if (
     v.phase === P.Playing &&
     (v.controller ?? v.currentPlayerSeat) === me
@@ -613,8 +569,23 @@ export function answer(v: View, question: string, cards: string[]) {
       "."
     );
   }
-  if (/reneg|renege|hold back/i.test(question) && v.gameType === G.FortyFives)
-    return g.rules[2];
+  if (v.gameType === G.FortyFives) {
+    if (/reneg|hold back|save|follow/i.test(question))
+      return g.rules.slice(4, 7).join(" ");
+    if (/rank|order|highest|beats|strongest|ace of hearts/i.test(question))
+      return (
+        g.rules[2] +
+        " " +
+        g.rules[7] +
+        " Open the rankings to compare all four suits."
+      );
+    if (/score|point|penalt|win the game/i.test(question))
+      return [g.rules[0], ...g.rules.slice(8)].join(" ");
+    if (/draw|kitty|keep|discard/i.test(question))
+      return g.rules[3] + " " + g.tip;
+    if (/strateg|plan|why|bid|should/i.test(question))
+      return g.tip + " " + g.rules[0];
+  }
   if (g.ranks.length && /rank|order|highest|beats|strongest/i.test(question))
     return [
       ...(g.trump.length ? ["Trump · " + g.trump.join(" ")] : []),

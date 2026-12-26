@@ -212,11 +212,11 @@ export function AuctionTable({
     if (review && last) return seatName(last.winningSeat) + " won the trick";
     if (!mine) return seatName(turn) + " to play";
     if (selected) return "Play " + cardName(selected);
-    if (!led) return "Your lead · Pick a card";
+    if (!led) return "Choose the first card.";
     if (s.legalMoves.length === 1)
       return "Tap the " + cardName(s.legalMoves[0]);
     return (
-      "Your turn · " + (isTrump(led) ? "Trump" : suitName[led.suit]) + " led"
+      "The first card was " + id(led) + (isTrump(led) ? " (trump)." : ".")
     );
   }
   function prompt() {
@@ -225,8 +225,8 @@ export function AuctionTable({
     if (bidder !== undefined)
       return mine ? "Choose trump" : seatName(turn) + " picks trump";
     if (!mine) return seatName(turn) + " to bid";
-    if (forced) return "Dealer takes 15";
-    if (s.legalBids?.length === 1) return "Only a pass is left";
+    if (forced) return "You must bid 15";
+    if (s.legalBids?.length === 1) return "You must pass";
     return high ? "Beat " + high + " or pass" : "Bid or pass";
   }
   const options =
@@ -461,10 +461,7 @@ export function AuctionTable({
                         " of " +
                         players.filter(p => stillIn(p.seatIndex)).length +
                         " ready"
-                      : "Keep " +
-                        min +
-                        " to 5" +
-                        (s.kitty ? " · + marks the kitty" : "")}
+                      : "Keep " + min + " to 5 cards." + (s.kitty ? " The + marks extra cards." : "")}
                   </p>
                 )}
               </div>

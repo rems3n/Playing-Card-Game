@@ -183,7 +183,7 @@ export default function Home() {
           ) : game === GameType.Backgammon ? (
             <span>2 players · Bear off all 15 checkers first</span>
           ) : game === GameType.FortyFives ? (
-            <span>{seats % 2 ? "Cut-throat · Every player for themselves" : "Kitty & draw · First to 120"}</span>
+            <span>{seats % 2 ? "Each player scores separately." : seats === 2 ? "Play one on one to 120 points." : (seats === 6 ? "Three pairs" : "Two pairs") + " · First to 120 points"}</span>
           ) : game === GameType.Bridge ? (<span>Two pairs · Four deals · Duplicate scoring</span>) : game === GameType.SevenSix ? (
             <span>7 cards down to 1 and back · 13 hands</span>
           ) : (
@@ -225,9 +225,42 @@ export default function Home() {
               ? "Create a table, then invite friends."
               : mode === "join"
                 ? "Enter the code or paste the link from your host."
-                : mode==="learn"?"Play with a coach. Compare moves, ask why and test your strategy.":"Play against the computer at your own pace."}
+                : mode==="learn" ? (auction ? "Each player plays one card per trick. Win tricks to earn points. The coach will explain each step as you play." : "Play with a coach. Compare moves, ask why and test your strategy."):"Play against the computer at your own pace."}
           </p>
-          <label>
+          {mode !== "join" && (
+            <div className="ca-duo">
+              <label>
+                Game
+                <select
+                  aria-label="Game"
+                  value={game}
+                  onChange={(e) => setGame(e.target.value as GameType)}
+                >
+                  {Object.entries(games).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Players
+                <select
+                  aria-label="Players"
+                  value={seats}
+                  disabled={seatChoices.length === 1}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                >
+                  {seatChoices.map((n) => (
+                    <option value={n} key={n}>
+                      {n} players{game === GameType.FortyFives && n % 2 ? " · Solo" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          <label className="player-name">
             Your name
             <input
               value={name}
@@ -253,37 +286,6 @@ export default function Home() {
             </label>
           ) : (
             <>
-              <div className="ca-duo">
-                <label>
-                  Game
-                  <select
-                    aria-label="Game"
-                    value={game}
-                    onChange={(e) => setGame(e.target.value as GameType)}
-                  >
-                    {Object.entries(games).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Players
-                  <select
-                    aria-label="Players"
-                    value={seats}
-                    disabled={seatChoices.length === 1}
-                    onChange={(e) => setCount(Number(e.target.value))}
-                  >
-                    {seatChoices.map((n) => (
-                      <option value={n} key={n}>
-                        {n} players{game !== GameType.FortyFives ? "" : n % 2 ? " · Cut-throat" : n === 6 ? " · 3 pairs" : n === 4 ? " · 2 pairs" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
               <details className="bot-options">
                 <summary>
                   Computer players · {levelName(difficulty)}
